@@ -1,0 +1,54 @@
+﻿# Tabletop Animation Sandbox
+
+## Goal
+An animation laboratory for a digital tabletop card game: seated first-person camera, physical-looking cards and dice, tunable live from a debug panel. No gameplay rules live here.
+
+## Run
+```powershell
+npm install
+npm run dev      # development server
+npm run build    # production build into dist/
+npm run preview  # serve the production build
+```
+
+## Status: Milestones 1 (Foundation), 2 (Cards) and 3 (Deck animations) done
+- Vite + Three.js + GSAP + lil-gui (Rapier and Howler installed, not used yet)
+- Single engine loop (fixed physics step accumulator, GSAP driven from the loop, pause on hidden tab)
+- Fixed seated camera (38 deg FOV, 55 deg pitch), optional dev OrbitControls (panel checkbox)
+- Warm key light + cool hemisphere + fill, configurable shadows and exposure
+- Procedural wooden table (tintable, bump-mapped)
+- Debug panel: camera, lighting, table material, performance, restore defaults
+
+### Milestone 2 additions
+- 20 procedural placeholder cards (4 families x 5 values), rounded 3D geometry shared by all cards, original dark-fantasy card back
+- Deck stack (left side of the table); only the top card is interactable
+- Hover (lift, tilt, scale, glow), pick up + inspect (card flies in front of the camera, pointer-driven tilt), flip, return
+- Controls: hover = highlight, left click = pick up / return, right click or F = flip, Escape = return, on-screen Flip/Return buttons for touch
+- Card state machine (`src/objects/cardStates.js`); animations interrupt each other safely
+- Panel: Actions, Card settings, Deck settings, Animation settings
+
+### Milestone 3 additions
+- Deck logic: draw, add back, remove, shuffle (Fisher-Yates), reset; empty deck or full slots refuse cleanly
+- Animated draw, deal four (staggered), return to deck, discard, return all, flip (several cards, also during a deal)
+- Discard pile (left, face-up); four fixed table slots
+- Shuffle styles, picked in the panel's "Shuffle style" dropdown:
+  - **Tilted cascade** (default): deck tilts towards the camera and packets fall onto a pile
+  - **Side pile**: packets carried to a side pile, which is then carried back
+  - **Riffle**: deck cut in two, cards interleave as they fall
+  - **Combined**: riffle, then side pile, then cascade, one pass each (per-pass dropdowns; "None" skips one)
+- All actions can be cancelled: "Finish animations now" completes each card where it was heading; "Reset table" puts everything back to the start
+- Panel: Actions, Card, Deck, Discard pile, Draw/deal, Shuffle, Animation, Camera, Lighting, Materials, Performance
+
+## Layout
+`src/core` engine/renderer/camera/lighting · `src/objects` table · `src/materials` · `src/config` defaults + runtime copy · `src/sandbox` debug panel. Units: 1 world unit = 10 cm, Y = 0 is the tabletop.
+
+## Learned / notes
+- This three.js version removed `PCFSoftShadowMap`; `PCFShadowMap` + `shadow.radius` is used.
+- Table is 22x15 (not 16x12) so wood fills the view from the camera.
+- Every animation goes through `AnimationManager` (one timeline per card). Reset and cancel kill those timelines, and the tests check that no orphan tweens remain.
+- Cards are only 0.008 apart when stacked, so a shuffle's final re-sort into the logical order is a small move. It is hard to see, which is the point.
+- Headless browser testing runs at about 11 fps, so screenshots are snapshots. Judge motion in a real browser.
+
+## Not done yet
+Dice, audio, presets, keyboard shortcuts, saved settings, the `Tabletop` API, automated test runner in the project (tests were run from a scratchpad outside the project), and the `docs/` files (only `HANDOFF.md`).
+
