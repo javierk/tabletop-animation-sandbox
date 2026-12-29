@@ -238,6 +238,56 @@ try {
   const r5b = await assertQuiet('final', base);
   errs5.push(...r5b.errs);
   endCheck('5 config changes', errs5.length === 0, errs5.join('; ') || 'presets, looks and category resets mid-animation: no errors, quiet afterwards');
+
+  // ---- 7. Hotkeys Q, 1, 2, 3, 5 (real key presses) -------------------------
+  currentCheck = '7 hotkeys';
+  const errs7 = [];
+  await page.evaluate(() => window.__sandbox.tabletop.reset());
+  await parkMouse();
+  await settle();
+  const diceCount = () => page.evaluate(() => window.__sandbox.controller.dice.length);
+
+  // Q: draw a card, inspect it (= select it), press Q, expect it on the discard pile.
+  const discardBefore = await page.evaluate(() => window.__sandbox.controller.discard.cards.length);
+  const pickedId = await page.evaluate(async () => {
+    const S = window.__sandbox;
+    await S.tabletop.drawCard();
+    const card = S.controller.slotCards.find(Boolean);
+    if (!card) return null;
+    await S.tabletop.pickCard(card.id);
+    return card.id;
+  });
+  if (pickedId == null) errs7.push('Q: no card to select');
+  else {
+    await page.keyboard.press('q');
+    await parkMouse();
+    if (!(await settle())) errs7.push('Q: animations did not finish');
+    const discardAfter = await page.evaluate(() => window.__sandbox.controller.discard.cards.length);
+    if (discardAfter !== discardBefore + 1) errs7.push(`Q: discard pile ${discardBefore} -> ${discardAfter}, expected +1`);
+  }
+  // Q with nothing selected must be harmless.
+  await page.evaluate(() => window.__sandbox.tabletop.reset());
+  await settle();
+  await page.keyboard.press('q');
+  await settle();
+
+  // 1, 2, 3, 5: one at a time, the die count must follow the key.
+  for (const n of [1, 2, 3, 5]) {
+    await page.keyboard.press(String(n));
+    if (!(await settle())) errs7.push(`key ${n}: roll did not finish`);
+    const d = await diceCount();
+    if (d !== n) errs7.push(`key ${n}: ${d} dice on the table`);
+  }
+  // Rapid presses mid-roll: the last key wins and nothing is left orphaned.
+  for (const k of ['5', '2', '1', '3']) await page.keyboard.press(k);
+  if (!(await settle())) errs7.push('rapid keys: rolls did not finish');
+  const dRapid = await diceCount();
+  if (dRapid !== 3) errs7.push(`rapid keys: ${dRapid} dice, expected 3`);
+
+  await page.evaluate(() => window.__sandbox.tabletop.reset());
+  const r7 = await assertQuiet('after hotkeys', base);
+  errs7.push(...r7.errs);
+  endCheck('7 hotkeys', errs7.length === 0, errs7.join('; ') || 'Q discards the selected card; 1/2/3/5 roll that many dice, rapid presses settle');
 } catch (err) {
   record(`${currentCheck} (script error)`, false, err.message);
 } finally {
