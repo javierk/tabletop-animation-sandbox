@@ -24,6 +24,8 @@ export const CATEGORIES = {
     'dice.die.color', 'dice.die.pipColor', 'dice.die.roughness',
   ],
   audio: ['audio'],
+  layout: ['tabletop.zones'], // M8: where the life tray, bowl, track and relic board sit
+  components: ['tabletop.life', 'tabletop.relics', 'tabletop.imperfection'], // M8: component settings
   appearance: [], // reserved for Milestone 6 (artwork, skins); intentionally empty
   debugUI: ['debugUI'], // panel state: debugUI.closedFolders maps folder path -> closed?
 };

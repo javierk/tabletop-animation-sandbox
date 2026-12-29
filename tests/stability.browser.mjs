@@ -288,6 +288,170 @@ try {
   const r7 = await assertQuiet('after hotkeys', base);
   errs7.push(...r7.errs);
   endCheck('7 hotkeys', errs7.length === 0, errs7.join('; ') || 'Q discards the selected card; 1/2/3/5 roll that many dice, rapid presses settle');
+
+  // ---- 8. Active weapon zone (Add weapon button, replace, clear, reset) ----
+  currentCheck = '8 active weapon';
+  const errs8 = [];
+  await page.evaluate(() => window.__sandbox.tabletop.reset());
+  await parkMouse();
+  await settle();
+  const weaponInfo = () => page.evaluate(() => {
+    const c = window.__sandbox.controller;
+    const w = c.weaponCard;
+    const z = c.config.tabletop.zones.activeWeapon;
+    return {
+      id: c.weapon.get(),
+      faceUp: w ? w.faceUp : null,
+      atZone: w ? Math.hypot(w.home.position.x - z.x, w.home.position.z - z.z) < 0.01 : null,
+      inSlots: w ? c.slotCards.includes(w) : null,
+      discard: c.discard.cards.map((x) => x.id),
+      events: window.__weaponEvents.length,
+    };
+  });
+  const clickAddWeapon = () => page.evaluate(() => {
+    const b = [...document.querySelectorAll('#inspect-controls button')].find((x) => x.textContent === 'Add weapon');
+    if (!b || b.hidden) return false;
+    b.click();
+    return true;
+  });
+  const ids = await page.evaluate(async () => {
+    const S = window.__sandbox;
+    window.__weaponEvents = [];
+    S.tabletop.on('activeWeapon:changed', (e) => window.__weaponEvents.push(e));
+    await S.tabletop.dealCards({ count: 3 });
+    return S.controller.slotCards.filter(Boolean).map((c) => c.id);
+  });
+  const [A, B, C] = ids;
+  // 1. First weapon through the real button.
+  await page.evaluate((id) => window.__sandbox.tabletop.pickCard(id), A);
+  if (!(await clickAddWeapon())) errs8.push('button missing for an inspected card');
+  if (!(await settle())) errs8.push('first weapon: animations did not finish');
+  let w = await weaponInfo();
+  if (w.id !== A || !w.faceUp || !w.atZone || w.inSlots) errs8.push(`first weapon wrong: ${JSON.stringify(w)}`);
+  // 2. Replace: the old weapon goes to the discard pile.
+  await page.evaluate((id) => window.__sandbox.tabletop.pickCard(id), B);
+  if (!(await clickAddWeapon())) errs8.push('button missing for the second card');
+  if (!(await settle())) errs8.push('replace: animations did not finish');
+  w = await weaponInfo();
+  if (w.id !== B || w.discard.join() !== String(A) || !w.atZone) errs8.push(`replace wrong: ${JSON.stringify(w)}`);
+  // 3. The weapon itself can be inspected; its button is hidden. Return puts it back.
+  await page.evaluate((id) => window.__sandbox.tabletop.pickCard(id), B);
+  if (await clickAddWeapon()) errs8.push('Add weapon should be hidden for the current weapon');
+  await page.evaluate(() => window.__sandbox.tabletop.releaseCard());
+  if (!(await settle())) errs8.push('release: animations did not finish');
+  w = await weaponInfo();
+  if (w.id !== B || !w.atZone) errs8.push(`weapon moved after inspect/return: ${JSON.stringify(w)}`);
+  // 4. Clicking while the pick-up animation is still running.
+  await page.evaluate((id) => { window.__sandbox.tabletop.pickCard(id); }, C);
+  await clickAddWeapon();
+  if (!(await settle())) errs8.push('mid-pickup: animations did not finish');
+  w = await weaponInfo();
+  if (w.id !== C || w.discard.length !== 2 || !w.atZone) errs8.push(`mid-pickup wrong: ${JSON.stringify(w)}`);
+  // 5. API clear -> discard pile.
+  await page.evaluate(() => window.__sandbox.tabletop.activeWeapon.clear());
+  await settle();
+  w = await weaponInfo();
+  if (w.id !== null || w.discard.length !== 3) errs8.push(`clear wrong: ${JSON.stringify(w)}`);
+  // 6. Set through the API, then reset: the zone is empty and every card is back in the deck.
+  await page.evaluate((id) => window.__sandbox.tabletop.activeWeapon.set(id), A);
+  await settle();
+  w = await weaponInfo();
+  if (w.id !== A || w.discard.includes(A)) errs8.push(`API set from the discard pile wrong: ${JSON.stringify(w)}`);
+  if (w.events < 5) errs8.push(`expected at least 5 change events, got ${w.events}`);
+  await page.evaluate(() => window.__sandbox.tabletop.reset());
+  const r8 = await assertQuiet('after weapon', base);
+  errs8.push(...r8.errs);
+  if ((await weaponInfo()).id !== null) errs8.push('reset left a weapon');
+  endCheck('8 active weapon', errs8.length === 0, errs8.join('; ') || 'Add weapon, replace-and-discard, inspect, clear, reset');
+
+  // ---- 9. SlayedMonsters pile (Slay button, stacking, limit of 9, top-card only, reset) ----
+  currentCheck = '9 slayed monsters';
+  const errs9 = [];
+  await page.evaluate(() => window.__sandbox.tabletop.reset());
+  await parkMouse();
+  await settle();
+  const pileInfo = () => page.evaluate(() => {
+    const c = window.__sandbox.controller;
+    const zone = c.config.tabletop.zones.slayedMonsters;
+    const cards = c.slayedCards;
+    return {
+      ids: c.slayed.get(),
+      xs: cards.map((x) => x.home.position.x),
+      ys: cards.map((x) => x.home.position.y),
+      faceUp: cards.every((x) => x.faceUp),
+      interactable: cards.map((x) => x.interactable),
+      inZone: cards.every((x) => x.home.position.x >= zone.x - zone.width / 2 && x.home.position.x <= zone.x + zone.width / 2),
+      discard: c.discard.cards.length,
+      events: window.__slayEvents.length,
+    };
+  });
+  const clickButton = (label) => page.evaluate((text) => {
+    const b = [...document.querySelectorAll('#inspect-controls button')].find((x) => x.textContent === text);
+    if (!b || b.hidden) return false;
+    b.click();
+    return true;
+  }, label);
+  await page.evaluate(() => {
+    window.__slayEvents = [];
+    window.__sandbox.tabletop.on('slayedMonsters:changed', (e) => window.__slayEvents.push(e));
+  });
+  const dealt = await page.evaluate(async () => {
+    const S = window.__sandbox;
+    await S.tabletop.dealCards({ count: 4 });
+    return S.controller.slotCards.filter(Boolean).map((c) => c.id);
+  });
+  // Slay three cards: the dealt through the real button, the rest through the button too.
+  for (const id of dealt.slice(0, 3)) {
+    await page.evaluate((cid) => window.__sandbox.tabletop.pickCard(cid), id);
+    if (!(await clickButton('Slay'))) errs9.push('Slay button missing for an inspected card');
+    if (!(await settle())) errs9.push('slay: animations did not finish');
+  }
+  let pile = await pileInfo();
+  if (pile.ids.join() !== dealt.slice(0, 3).join()) errs9.push(`order wrong: ${pile.ids}`);
+  if (!pile.faceUp || !pile.inZone) errs9.push('cards must be face up and inside the zone');
+  if (!(pile.xs[0] < pile.xs[1] && pile.xs[1] < pile.xs[2])) errs9.push(`each card must be shifted right: ${pile.xs}`);
+  if (!(pile.ys[0] < pile.ys[1] && pile.ys[1] < pile.ys[2])) errs9.push('each card must be on top of the previous one');
+  if (pile.interactable.join() !== 'false,false,true') errs9.push(`only the top card may be interactable: ${pile.interactable}`);
+  // A slayed card cannot be slayed again (button hidden for the top card of the pile).
+  await page.evaluate((id) => window.__sandbox.tabletop.pickCard(id), dealt[2]);
+  if (await clickButton('Slay')) errs9.push('Slay must be hidden for a card already in the pile');
+  await page.evaluate(() => window.__sandbox.tabletop.releaseCard());
+  await settle();
+  // Fill to 9 through the API (dealing more cards from the deck), then the 10th must be refused.
+  const more = await page.evaluate(async () => {
+    const S = window.__sandbox;
+    const ids = [];
+    for (let i = 0; i < 7; i++) {
+      await S.tabletop.drawCard();
+      const target = S.controller.slotCards.filter(Boolean).find((c) => c.interactable && !S.controller.slayed.has(c.id));
+      if (!target) break;
+      const ok = await S.tabletop.slayedMonsters.add(target.id);
+      ids.push(ok ? target.id : null);
+    }
+    return { count: S.tabletop.slayedMonsters.count, ids };
+  });
+  if (more.count !== 9) errs9.push(`pile has ${more.count} cards, expected 9`);
+  const refused = await page.evaluate(async () => {
+    const S = window.__sandbox;
+    const spare = S.controller.deck.cards.at(-1);
+    return { result: await S.tabletop.slayedMonsters.add(spare.id), count: S.tabletop.slayedMonsters.count };
+  });
+  if (refused.result !== false || refused.count !== 9) errs9.push(`10th card not refused: ${JSON.stringify(refused)}`);
+  pile = await pileInfo();
+  if (!pile.inZone) errs9.push('9 cards must stay inside the zone');
+  // Q discards the top card (pile shrinks, new top becomes interactable).
+  await page.evaluate((id) => window.__sandbox.tabletop.pickCard(id), pile.ids.at(-1));
+  await page.keyboard.press('q');
+  await parkMouse();
+  if (!(await settle())) errs9.push('Q on top card: animations did not finish');
+  const after = await pileInfo();
+  if (after.ids.length !== 8 || after.discard !== pile.discard + 1 || !after.interactable.at(-1)) errs9.push(`Q on the top card wrong: ${JSON.stringify(after)}`);
+  if (after.events < 10) errs9.push(`expected at least 10 change events, got ${after.events}`);
+  await page.evaluate(() => window.__sandbox.tabletop.reset());
+  const r9 = await assertQuiet('after slayed', base);
+  errs9.push(...r9.errs);
+  if ((await pileInfo()).ids.length !== 0) errs9.push('reset left cards in the pile');
+  endCheck('9 slayed monsters', errs9.length === 0, errs9.join('; ') || 'Slay button, stacking, limit of 9, top card only, Q, reset');
 } catch (err) {
   record(`${currentCheck} (script error)`, false, err.message);
 } finally {

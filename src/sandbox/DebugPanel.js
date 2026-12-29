@@ -5,6 +5,7 @@ import { materialsSection } from './sections/materialsSection.js';
 import { audioSection } from './sections/audioSection.js';
 import { performanceSection } from './sections/performanceSection.js';
 import { presetsSection } from './sections/presetsSection.js';
+import { tabletopSections } from './sections/tabletopSections.js';
 import { Shortcuts, SHORTCUT_HELP } from './Shortcuts.js';
 
 const EASE_PRESETS = {
@@ -37,6 +38,10 @@ export class DebugPanel {
     actions.add({ run: () => t.releaseCard() }, 'run').name('Put selected back (stop inspecting)');
     actions.add({ run: () => t.returnCardToDeck() }, 'run').name('Return selected to deck');
     actions.add({ run: () => t.discardCard() }, 'run').name('Discard selected');
+    actions.add({ run: () => t.activeWeapon.set(controller.selection.inspected?.id ?? controller.selection.hovered?.id) }, 'run').name('Set selected as active weapon');
+    actions.add({ run: () => t.activeWeapon.clear() }, 'run').name('Clear active weapon (discard)');
+    actions.add({ run: () => t.slayedMonsters.add(controller.selection.inspected?.id ?? controller.selection.hovered?.id) }, 'run').name('Slay selected card');
+    actions.add({ run: () => t.slayedMonsters.removeTop() }, 'run').name('Remove top slayed (discard)');
     actions.add({ run: () => t.returnAllToDeck() }, 'run').name('Return all to deck');
     actions.add({ run: () => t.cancelAnimations() }, 'run').name('Finish animations now');
     actions.add({ run: () => t.replayLast() }, 'run').name('Replay last action');
@@ -165,7 +170,7 @@ export class DebugPanel {
 
     // Sections register themselves here, so later milestones can add folders without editing this file.
     this.updaters = [];
-    const ctx = { audio, onUpdate: (fn) => this.updaters.push(fn), gui: this.gui, config, camera, lighting, table, renderer, engine, controller, applyAll, onChange, refresh: () => this.refresh() };
+    const ctx = { tabletop: t, audio, onUpdate: (fn) => this.updaters.push(fn), gui: this.gui, config, camera, lighting, table, renderer, engine, controller, applyAll, onChange, refresh: () => this.refresh() };
     this.sections = new Map();
     this.registerSection = ({ id, build }) => {
       const folder = build(ctx);
@@ -176,6 +181,7 @@ export class DebugPanel {
     this.registerSection(lightingSection);
     this.registerSection(materialsSection);
     this.registerSection(audioSection);
+    const componentFolders = tabletopSections.map((section) => this.registerSection(section));
 
     const perf = this.registerSection(performanceSection);
     this.engine = engine;
@@ -189,7 +195,7 @@ export class DebugPanel {
     for (const [key, text] of SHORTCUT_HELP) help.add({ [key]: text }, key).disable();
 
     // Keep the panel short: only the card-related folders start open.
-    for (const folder of [perf, deck, discard, shuffle, anim, help]) folder.close();
+    for (const folder of [perf, deck, discard, shuffle, anim, help, ...componentFolders]) folder.close();
 
     const toggle = (folder) => folder.open(folder._closed);
     this.shortcuts = new Shortcuts({

@@ -102,7 +102,7 @@ function resetStoredSettings() {
   autosaveAppearance.cancel();
   clearSavedAppearance();
 }
-const tabletop = new Tabletop({ controller, engine, assetStore, skins: new SkinManager(), onAppearanceChange: autosaveAppearance, resetSettings: resetStoredSettings });
+const tabletop = new Tabletop({ controller, engine, assetStore, skins: new SkinManager(), onAppearanceChange: autosaveAppearance, resetSettings: resetStoredSettings, tabletopConfig: config.tabletop });
 // Put the saved art back without blocking the first frame; saving is paused meanwhile so a
 // missing image does not overwrite the saved choice. The next change saves the real state.
 autosaveAppearance.pause();

@@ -15,6 +15,8 @@ import { RaycastManager } from '../interaction/RaycastManager.js';
 import { SelectionManager } from '../interaction/SelectionManager.js';
 import { InspectionControls } from '../interaction/InspectionControls.js';
 import { DEG } from '../utils/math.js';
+import { ActiveWeaponState } from '../tabletop/state/activeWeapon.js';
+import { SlayedMonstersState, slayedPosition } from '../tabletop/state/slayedMonsters.js';
 import { Dice, DiceResources } from '../objects/Dice.js';
 import { DiceAppearance } from '../objects/DiceAppearance.js';
 import { TableAppearance } from '../objects/TableAppearance.js';
@@ -27,6 +29,7 @@ export class SandboxController {
     this.audio = audio;
     this.config = config;
     this.scene = scene;
+    this.resetHooks = []; // called by resetTable(); the table components (M8) restore their start state here
     this.physics = physics;
     this.assets = new AssetManager();
     this.tableAppearance = new TableAppearance({ assets: this.assets, table });
@@ -44,6 +47,11 @@ export class SandboxController {
     // Every card is in exactly one place: deck, a slot, or the discard pile. Bookkeeping
     // changes the moment an action starts; the animation then catches the visuals up.
     this.slotCards = [null, null, null, null];
+    // The active weapon zone (M8, step 8.1b) holds at most ONE face-up card. The state holds its id; the card
+    // object is looked up on demand. A weapon card is not in slotCards, the deck or the discard pile.
+    this.weapon = new ActiveWeaponState();
+    // SlayedMonsters zone: pile of up to 9 face-up cards (ids in order, last = top). Only the top card is interactable.
+    this.slayed = new SlayedMonstersState();
 
     this.animationManager = new AnimationManager();
     this.animations = new CardAnimations({
@@ -78,7 +86,12 @@ export class SandboxController {
       animations: this.animations,
       cardsConfig: config.cards,
     });
-    this.controls = new InspectionControls(this.selection);
+    this.controls = new InspectionControls(this.selection, {
+      onAddWeapon: () => this.setActiveWeapon(),
+      isWeapon: (card) => this.weapon.get() === card.id,
+      onSlay: () => this.slayCard(),
+      canSlay: (card) => !this.slayed.has(card.id) && !this.slayed.isFull,
+    });
 
     engine.addUpdatable((delta) => this.selection.update(delta));
     this.applyAll();
@@ -114,6 +127,10 @@ export class SandboxController {
     this.relayout();
   }
 
+  get slayedCards() { return this.slayed.get().map((id) => this.cardById(id)).filter(Boolean); }
+
+  get weaponCard() { const id = this.weapon.get(); return id === null ? null : this.cardById(id); }
+
   // Cards currently in the central slots (read-only view).
   get tableCards() { return this.slotCards.filter(Boolean); }
 
@@ -125,6 +142,36 @@ export class SandboxController {
       this._setSlotPosition(card, i);
       if (card.state === CardState.IDLE || card.state === CardState.HOVERED) card.snapToHome();
     });
+    this._layoutSlayed(true);
+    const weapon = this.weaponCard;
+    if (weapon) {
+      this._setWeaponPosition(weapon);
+      if (weapon.state === CardState.IDLE || weapon.state === CardState.HOVERED) weapon.snapToHome();
+    }
+  }
+
+  // Home transform of every pile card; only the top card can be hovered or inspected (and only when at rest).
+  // snap = true moves resting cards to their homes.
+  _layoutSlayed(snap = false) {
+    const zone = this.config.tabletop.zones.slayedMonsters;
+    const { width, thickness, tableClearance } = this.config.cards.card;
+    const { separation } = this.config.cards.discard;
+    const cards = this.slayedCards;
+    cards.forEach((card, i) => {
+      const { x, z } = slayedPosition(zone, i, width);
+      card.home.position.set(x, tableClearance + thickness / 2 + i * separation, z);
+      card.home.yaw = zone.rotation * DEG;
+      const atRest = card.state === CardState.IDLE || card.state === CardState.HOVERED;
+      card.interactable = atRest && i === cards.length - 1;
+      if (snap && atRest) card.snapToHome();
+    });
+  }
+
+  _setWeaponPosition(card) {
+    const zone = this.config.tabletop.zones.activeWeapon;
+    const { thickness, tableClearance } = this.config.cards.card;
+    card.home.position.set(zone.x, tableClearance + thickness / 2, zone.z);
+    card.home.yaw = zone.rotation * DEG;
   }
 
   _setSlotPosition(card, slot) {
@@ -142,6 +189,8 @@ export class SandboxController {
     this.discard.remove(card);
     const i = this.slotCards.indexOf(card);
     if (i !== -1) this.slotCards[i] = null;
+    if (this.weapon.get() === card.id) this.weapon.clear();
+    if (this.slayed.remove(card.id).ok) this._layoutSlayed(true);
     this.deck.layout(true);
     this.discard.layout(true);
   }
@@ -206,6 +255,60 @@ export class SandboxController {
     return card.state === CardState.IDLE || card.state === CardState.HOVERED ? card : null;
   }
 
+  // Put the card (default: the selected one) into the active weapon zone, face up. A weapon already there is
+  // discarded first (face-up pile). Resolves false when refused (shuffling, no card, card mid-animation).
+  setActiveWeapon(target) {
+    if (this.isShuffling) return Promise.resolve(false);
+    const card = this._claim(target);
+    if (!card) return Promise.resolve(false);
+    if (this.weapon.get() === card.id) return this.animations.release(card); // already the weapon: just put it back
+    const previous = this.weaponCard;
+    this._detach(card);
+    this.weapon.set(card.id); // before the discard, so only one change event fires
+    this._setWeaponPosition(card);
+    card.interactable = false; // not clickable while in the air
+    const discarding = previous ? this._sendToDiscard(previous) : null;
+    const flight = this.deckAnimations.fly(card, {
+      faceUp: true,
+      delay: previous ? this.config.animation.deal.stagger : 0,
+      onLand: (c) => { c.interactable = true; },
+    });
+    return Promise.all([discarding, flight]).then(([, landed]) => landed);
+  }
+
+  // Empty the weapon zone: the card goes to the discard pile (default) or to the top of the deck.
+  clearActiveWeapon({ to = 'discard' } = {}) {
+    if (this.isShuffling) return Promise.resolve(false);
+    const weapon = this.weaponCard;
+    const card = weapon && this._claim(weapon);
+    if (!card) return Promise.resolve(false);
+    return to === 'deck' ? this._sendToDeck(card) : this._sendToDiscard(card);
+  }
+
+  // Put the card (default: the selected one) on top of the SlayedMonsters pile, face up, shifted right of the one
+  // below. Resolves false when refused: pile full (9), card already in the pile, shuffling, or card mid-animation.
+  slayCard(target) {
+    if (this.isShuffling || this.slayed.isFull) return Promise.resolve(false);
+    const candidate = target ?? this.selection.inspected ?? this.selection.hovered;
+    if (!candidate || this.slayed.has(candidate.id)) return Promise.resolve(false);
+    const card = this._claim(target);
+    if (!card) return Promise.resolve(false);
+    this._detach(card);
+    this.slayed.add(card.id);
+    this._layoutSlayed(false);
+    card.interactable = false; // not clickable while in the air
+    return this.deckAnimations.fly(card, { faceUp: true, onLand: () => this._layoutSlayed(false) });
+  }
+
+  // Take the top card off the pile: to the discard pile (default) or to the top of the deck.
+  removeTopSlayed({ to = 'discard' } = {}) {
+    if (this.isShuffling) return Promise.resolve(false);
+    const top = this.slayedCards.at(-1);
+    const card = top && this._claim(top);
+    if (!card) return Promise.resolve(false);
+    return to === 'deck' ? this._sendToDeck(card) : this._sendToDiscard(card);
+  }
+
   // Return the selected (inspected / hovered) card to the top of the deck.
   returnSelectedToDeck(target) {
     if (this.isShuffling) return Promise.resolve(false);
@@ -226,7 +329,7 @@ export class SandboxController {
   returnAllToDeck() {
     if (this.isShuffling) return Promise.resolve(0);
     const { stagger } = this.config.animation.deal;
-    const cards = [...this.slotCards.filter(Boolean), ...[...this.discard.cards].reverse()];
+    const cards = [...this.slotCards.filter(Boolean), ...(this.weaponCard ? [this.weaponCard] : []), ...[...this.slayedCards].reverse(), ...[...this.discard.cards].reverse()];
     const flights = cards.map((card, i) => this._sendToDeck(card, i * stagger));
     return Promise.all(flights).then((done) => done.filter(Boolean).length);
   }
@@ -303,12 +406,16 @@ export class SandboxController {
     this.deck.layout(true);  // only the top deck card is interactable again
     this.discard.layout(true);
     for (const card of this.slotCards) if (card) card.interactable = true;
+    if (this.weaponCard) this.weaponCard.interactable = true;
+    this._layoutSlayed(true);
   }
 
   // Cards back to the deck (idle, original order); dice and settings are kept.
   resetCards() {
     this.resetInteraction();
     this.slotCards.fill(null);
+    this.weapon.clear();
+    this.slayed.clear();
     this.discard.clear();
     this.deck.resetAll();
     this.deck.layout(true);
@@ -322,10 +429,13 @@ export class SandboxController {
   resetTable() {
     this.resetInteraction();
     this.slotCards.fill(null);
+    this.weapon.clear();
+    this.slayed.clear();
     this.discard.clear();
     this.deck.resetAll();
     this.deck.layout(true);
     this.clearDice();
+    for (const hook of this.resetHooks) hook();
   }
 
   dispose() {

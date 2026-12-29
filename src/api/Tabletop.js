@@ -2,6 +2,7 @@ import { Emitter } from '../utils/helpers.js';
 import { resolveSource, assetIdOf, isAssetRef, ASSET_PREFIX } from '../assets/sourceRefs.js';
 import { buildAppearanceSave, applyAppearanceSave } from '../assets/appearancePersistence.js';
 import { SKIN_CATEGORIES, pickCategories, refsInSkin } from '../assets/SkinManager.js';
+import { TabletopComponents } from '../tabletop/TabletopComponents.js';
 
 // Public facade over the sandbox. The debug panel and shortcuts call ONLY this, so anything the
 // panel can do, outside code can do too. It adds no behaviour of its own except: argument
@@ -15,16 +16,77 @@ import { SKIN_CATEGORIES, pickCategories, refsInSkin } from '../assets/SkinManag
 //   'inspect' | 'release' | 'flip'  -> { cardId }          (from the player or from the API)
 //   'shuffle' | 'draw' | 'deal' | 'discard' | 'returnToDeck' | 'move' -> { result }
 //   'roll' -> { type, results }     'reset' -> {}           (fired when the action finishes)
+//
+// Table components (M8): tabletop.life / tabletop.hero / tabletop.relics (see tabletop/TabletopComponents.js).
+//   life.set(n) damage(n) heal(n) setMax(n) get() reset()
+//   hero.stepForward() stepBack() moveTo(i) setHero(id) getCurrentSpace() get() reset()
+//   relics.add(id) remove(id) clear() select(id) deselect() get() reset()
+//   tabletop.activeWeapon: set(cardId) clear({ to: 'discard' | 'deck' }) get()   (ONE face-up card; event 'activeWeapon:changed' { cardId, previousCardId })
+//   tabletop.slayedMonsters: add(cardId) removeTop({ to }) get() count   (pile of up to 9; event 'slayedMonsters:changed' { cardIds, added, removed })
+//   Events: 'life:changed' 'hero:moved' 'hero:enteredRest' 'relic:added' 'relic:removed' 'relic:selected'
+//   Actions change state at once and resolve when their animation ends; per element they run in order.
 const SUPPORTED_DICE = ['D6'];
-const NOT_REPLAYABLE = ['setCardFront', 'setCardBack', 'setDeckBack', 'setAllCardBacks', 'setCardFit', 'setCardEdge', 'restoreCardAppearance', 'setDiceFace', 'setDiceSkin', 'setDiceSymbol', 'inspectDiceFaces', 'restoreDiceAppearance', 'setFilterPreset', 'setTableTexture','setTableTransform', 'setTableMaterial', 'restoreTableAppearance', 'restoreDefaultAppearance', 'importAsset', 'removeAsset', 'clearImportedAssets', 'saveSkin', 'applySkin', 'duplicateSkin', 'renameSkin', 'deleteSkin', 'importSkins', 'removeUnusedAssets', 'resetAllStoredSettings', 'reset', 'dispose', 'replayLast', 'initialize', 'cancelAnimations'];
+const NOT_REPLAYABLE = ['setCardFront', 'setCardBack', 'setDeckBack', 'setAllCardBacks', 'setCardFit', 'setCardEdge', 'restoreCardAppearance', 'setDiceFace', 'setDiceSkin', 'setDiceSymbol', 'inspectDiceFaces', 'restoreDiceAppearance', 'setFilterPreset', 'setTableTexture','setTableTransform', 'setTableMaterial', 'restoreTableAppearance', 'restoreDefaultAppearance', 'importAsset', 'removeAsset', 'clearImportedAssets', 'saveSkin', 'applySkin', 'duplicateSkin', 'renameSkin', 'deleteSkin', 'importSkins', 'removeUnusedAssets', 'resetAllStoredSettings', 'reset', 'dispose', 'replayLast', 'initialize', 'cancelAnimations', 'setActiveWeapon', 'clearActiveWeapon', 'slayCard', 'removeTopSlayed'];
+
+// The active weapon zone: one face-up card. A weapon already there is discarded when a new one is set.
+// Both actions resolve true when the card has landed, false when refused. The event fires as soon as the zone changes.
+class ActiveWeaponApi {
+  constructor(tabletop, controller) { this.t = tabletop; this.c = controller; }
+
+  get() { return this.c.weapon.get(); }
+
+  set(cardId) {
+    const card = this.t._card(cardId);
+    if (!card) return Promise.resolve(false);
+    return this.t._run('setActiveWeapon', [cardId], () => this.c.setActiveWeapon(card), null);
+  }
+
+  clear({ to = 'discard' } = {}) {
+    if (to !== 'discard' && to !== 'deck') return Promise.resolve(false);
+    return this.t._run('clearActiveWeapon', [{ to }], () => this.c.clearActiveWeapon({ to }), null);
+  }
+}
+
+// The SlayedMonsters pile: up to 9 face-up cards, each on top of the previous one, shifted right.
+// add() resolves true when the card has landed, false when refused (full, already there, unknown card, shuffling).
+class SlayedMonstersApi {
+  constructor(tabletop, controller) { this.t = tabletop; this.c = controller; }
+
+  get() { return this.c.slayed.get(); } // card ids, bottom first, top last
+  get count() { return this.c.slayed.count; }
+
+  add(cardId) {
+    const card = this.t._card(cardId);
+    if (!card) return Promise.resolve(false);
+    return this.t._run('slayCard', [cardId], () => this.c.slayCard(card), null);
+  }
+
+  // Top card to the discard pile (default) or to the top of the deck.
+  removeTop({ to = 'discard' } = {}) {
+    if (to !== 'discard' && to !== 'deck') return Promise.resolve(false);
+    return this.t._run('removeTopSlayed', [{ to }], () => this.c.removeTopSlayed({ to }), null);
+  }
+}
 
 export class Tabletop extends Emitter {
   // assetStore: AssetStore for imported images (optional; without it 'asset:<id>' sources fail softly).
   // onAppearanceChange: called after any appearance change (main.js uses it to autosave).
   // resetSettings: main.js callback that puts config + saved config back to defaults.
   // skins: SkinManager for saved looks (optional; skin methods answer null/false without it).
-  constructor({ controller, engine, assetStore = null, skins = null, onAppearanceChange = null, resetSettings = null }) {
+  // tabletopConfig: config.tabletop (zones, life, relics...). Without it the components are not created.
+  constructor({ controller, engine, assetStore = null, skins = null, onAppearanceChange = null, resetSettings = null, tabletopConfig = null }) {
     super();
+    this.activeWeapon = new ActiveWeaponApi(this, controller);
+    this.slayedMonsters = new SlayedMonstersApi(this, controller);
+    controller.slayed.onChange((change) => this.emit('slayedMonsters:changed', change));
+    controller.weapon.onChange((change) => this.emit('activeWeapon:changed', change));
+    if (tabletopConfig) {
+      this.components = new TabletopComponents({ config: tabletopConfig, emit: (name, data) => this.emit(name, data) });
+      this.life = this.components.life;
+      this.hero = this.components.hero;
+      this.relics = this.components.relics;
+      controller.resetHooks.push(() => this.components.resetAll()); // any scene reset restores the components too
+    }
     this.skins = skins;
     this.controller = controller;
     this.engine = engine;
@@ -337,6 +399,7 @@ export class Tabletop extends Emitter {
   dispose() {
     this._setAppearanceHook(() => {}); // disposing restores procedural art; that must not overwrite the saved art
     this._offs.forEach((off) => off());
+    this.components?.cancelAll();
     this.clear();
     this.controller.dispose();
     this.engine.stop();

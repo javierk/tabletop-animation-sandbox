@@ -6,8 +6,8 @@ export const diceDefaults = {
     tableFriction: 0.6,
     tableRestitution: 0.3,
     wallHeight: 8, // invisible walls keep dice on the table
-    areaFarZ: -5.6, // far wall: the camera's top edge is about z = -6.6 on a 16:9 window, so dice stay on screen
-    areaHalfWidth: 6.5, // side walls at +/- this x (the debug panel covers the right edge, so not wider)
+    areaFarZ: -4.4, // far wall: leaves the top of the table free for the room track (M8)
+    areaHalfWidth: 3.0, // side walls at +/- this x: leaves the sides free for life tray, bowl and relic board (M8)
     wallThickness: 1,
     floorThickness: 5, // physics floor is much thicker than the visible table so hard hits cannot push a die through it
   },
@@ -27,7 +27,7 @@ export const diceDefaults = {
     flatTolerance: 0.95, // top-face alignment (1 = perfectly flat); lower means cocked
   },
   die: {
-    size: 0.7, // edge length (7 cm: bigger than a real die so it reads from the player's seat)
+    size: 0.4, // edge length (4 cm; reduced from 0.7 in M8 to fit the smaller dice area)
     bevel: 0.12, // corner rounding as a fraction of size
     mass: 1,
     friction: 0.5,
