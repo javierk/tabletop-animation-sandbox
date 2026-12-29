@@ -23,6 +23,7 @@ export const CATEGORIES = {
     'cards.card.roughness',
     'dice.die.color', 'dice.die.pipColor', 'dice.die.roughness',
   ],
+  audio: ['audio'],
   appearance: [], // reserved for Milestone 6 (artwork, skins); intentionally empty
   debugUI: ['debugUI'], // panel state: debugUI.closedFolders maps folder path -> closed?
 };

@@ -12,7 +12,7 @@ npm run preview  # serve the production build
 ```
 
 ## Status: Milestones 1 (Foundation), 2 (Cards), 3 (Deck animations) and 4 (Dice) done
-- Vite + Three.js + GSAP + lil-gui + Rapier (physics, used for dice from Milestone 4); Howler installed, not used yet
+- Vite + Three.js + GSAP + lil-gui + Rapier (physics, used for dice from Milestone 4); Howler (audio, silent until sounds are added)
 - Single engine loop (fixed physics step accumulator, GSAP driven from the loop, pause on hidden tab)
 - Fixed seated camera (38 deg FOV, 55 deg pitch), optional dev OrbitControls (panel checkbox)
 - Warm key light + cool hemisphere + fill, configurable shadows and exposure
@@ -49,6 +49,15 @@ npm run preview  # serve the production build
 - Size is applied when you release the slider or press Enter; the other die settings apply on release too
 - Not done: physics debug view (collider outlines), table friction/restitution in the panel, D4-D20, predetermined results. The throw feel is judged in a real browser only; headless tests check the mechanics, not the look
 
+### Milestone 5 additions (laboratory and dev tools)
+- Settings are split into categories (animation, camera, lighting, physics, geometry, material, audio, appearance [reserved for M6], debug UI) and saved in localStorage (versioned; missing keys fall back to defaults)
+- Panel folder "Presets & Resets": built-in presets (Realistic/Snappy/Cinematic animation, Dark Dungeon/Dark Minimalist look), your own saved presets, per-category resets, settings export/import as one JSON file
+- Panel built from registered sections (`DebugPanel.registerSection`, modules in `src/sandbox/sections/`): camera (incl. optional parallax), lighting, materials, audio, performance (FPS, frame time, draw calls, triangles, geometry/texture/body counts, pixel ratio)
+- Keyboard shortcuts: S shuffle, D draw, 4 deal, F flip, Esc put back, R reset table, X finish animations, Y replay last action, T hide panel, H help, P presets, O animation settings; ignored while typing
+- Audio (Howler): silent, no files shipped; see docs/AUDIO.md
+- `src/api/Tabletop.js` (`window.__sandbox.tabletop`): public facade (shuffleDeck, drawCard, dealCards, pickCard, releaseCard, flipCard, moveCard, discardCard, returnCardToDeck, rollDice, reset, dispose, events, replayLast). The panel and shortcuts use it
+- Roadmap and M6 extension points: docs/ROADMAP.md
+
 ## Layout
 `src/core` engine/renderer/camera/lighting · `src/objects` table · `src/materials` · `src/config` defaults + runtime copy · `src/sandbox` debug panel. Units: 1 world unit = 10 cm, Y = 0 is the tabletop.
 
@@ -60,5 +69,4 @@ npm run preview  # serve the production build
 - Headless browser testing runs at about 11 fps, so screenshots are snapshots. Judge motion in a real browser.
 
 ## Not done yet
-Audio, presets, keyboard shortcuts, saved settings, the `Tabletop` API, automated test runner in the project (tests were run from a scratchpad outside the project), and the `docs/` files (only `HANDOFF.md`).
-
+M6 artwork/skins, automated test runner in the project (tests were run from a scratchpad outside the project), physics debug view, per-collision dice sounds, the remaining docs/ files planned for M7. Motion and feel of M5 additions are untested in a real browser.

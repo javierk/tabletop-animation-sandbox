@@ -20,7 +20,8 @@ import { DiceAnimations } from '../animations/DiceAnimations.js';
 // Composes the card systems and exposes the actions the debug panel calls.
 // (Milestone 5 moves these behind the public Tabletop API.)
 export class SandboxController {
-  constructor({ scene, engine, gameCamera, canvas, config, physics }) {
+  constructor({ scene, engine, gameCamera, canvas, config, physics, audio }) {
+    this.audio = audio;
     this.config = config;
     this.scene = scene;
     this.physics = physics;
@@ -39,7 +40,7 @@ export class SandboxController {
       manager: this.animationManager,
       animation: config.animation,
       cards: config.cards,
-      getCamera: () => gameCamera.camera,
+      getCamera: () => gameCamera.baseRef, // base pose: inspected cards ignore the parallax offset
     });
     this.deckAnimations = new DeckAnimations({
       manager: this.animationManager,
@@ -154,9 +155,8 @@ export class SandboxController {
 
   // Deal into the free slots, staggered. Deals as many as fit (free slots, cards left).
   // Resolves with the number of cards that landed.
-  dealCards({ count = 4, faceUp = true } = {}) {
+  dealCards({ count = 4, faceUp = true, stagger = this.config.animation.deal.stagger } = {}) {
     if (this.isShuffling) return Promise.resolve(0);
-    const { stagger } = this.config.animation.deal;
     const flights = [];
     for (let slot = 0; slot < this.slotCards.length && flights.length < count; slot++) {
       if (this.slotCards[slot] || this.deck.size === 0) continue;
@@ -184,18 +184,29 @@ export class SandboxController {
     return this.deckAnimations.fly(card, { faceUp: true });
   }
 
+  cardById(id) { return this.cards.find((c) => c.id === id) ?? null; }
+
+  // The card an action works on: the given card, or the selected one when none is given.
+  // A given card that is mid-animation is refused (null).
+  _claim(card) {
+    const sel = this.selection;
+    if (!card || card === (sel.inspected ?? sel.hovered)) return sel.takeSelected();
+    if (sel.hovered === card) sel.hovered = null;
+    return card.state === CardState.IDLE || card.state === CardState.HOVERED ? card : null;
+  }
+
   // Return the selected (inspected / hovered) card to the top of the deck.
-  returnSelectedToDeck() {
+  returnSelectedToDeck(target) {
     if (this.isShuffling) return Promise.resolve(false);
-    const card = this.selection.takeSelected();
+    const card = this._claim(target);
     if (!card) return Promise.resolve(false);
     if (this.deck.has(card)) return this.animations.release(card); // already a deck card
     return this._sendToDeck(card);
   }
 
-  discardSelected() {
+  discardSelected(target) {
     if (this.isShuffling) return Promise.resolve(false);
-    const card = this.selection.takeSelected();
+    const card = this._claim(target);
     if (!card) return Promise.resolve(false);
     return this._sendToDiscard(card);
   }
@@ -247,6 +258,7 @@ export class SandboxController {
         scene: this.scene, physics: this.physics, resources: this.diceResources, config: this.config.dice.die,
       }));
     }
+    this.audio?.playImpact('dice-throw', this.config.dice.throw.force);
     const results = await this.diceAnimations.rollMany(this.dice);
     // A newer roll or a reset may have replaced these dice while we waited: keep only a finished roll.
     if (!results.some((r) => r.cancelled)) this.lastDiceResults = results;

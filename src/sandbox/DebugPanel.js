@@ -1,45 +1,55 @@
 import GUI from 'lil-gui';
-import { PresetsPanel } from './PresetsPanel.js';
+import { cameraSection } from './sections/cameraSection.js';
+import { lightingSection } from './sections/lightingSection.js';
+import { materialsSection } from './sections/materialsSection.js';
+import { audioSection } from './sections/audioSection.js';
+import { performanceSection } from './sections/performanceSection.js';
+import { presetsSection } from './sections/presetsSection.js';
+import { Shortcuts, SHORTCUT_HELP } from './Shortcuts.js';
+
+const EASE_PRESETS = {
+  'Smooth (power2.inOut)': 'power2.inOut',
+  'Snappy (power2.out)': 'power2.out',
+  'Soft (sine.inOut)': 'sine.inOut',
+  'Strong (expo.out)': 'expo.out',
+  'Overshoot (back.out(1.4))': 'back.out(1.4)',
+};
 
 // Milestone 1 panel: only controls for systems that exist today
 // (camera, lighting, table material, renderer, performance).
 // Every control writes into the runtime config and then calls the
 // matching apply function, so the effect is immediately visible.
 export class DebugPanel {
-  constructor({ config, camera, lighting, table, renderer, engine, controller, onReset, applyAll, onChange = () => {} }) {
+  constructor({ config, camera, lighting, table, renderer, engine, controller, onReset, applyAll, onChange = () => {}, audio, tabletop: t }) {
     this.gui = new GUI({ title: 'Sandbox' });
     // Keep panel interaction away from the tabletop.
     for (const type of ['pointerdown', 'pointerup', 'wheel', 'touchstart']) {
       this.gui.domElement.addEventListener(type, (e) => e.stopPropagation());
     }
 
-    const applyCam = () => camera.apply();
-    const applyLight = () => lighting.apply();
-    const applyRender = () => { renderer.applyConfig(); lighting.applyShadowQuality(); };
-    const applyTable = () => table.applyMaterialConfig();
-    const rebuildTable = () => table.rebuild();
 
     const actions = this.gui.addFolder('Actions');
-    actions.add({ run: () => controller.shuffleDeck() }, 'run').name('Shuffle deck');
-    actions.add({ run: () => controller.drawOne() }, 'run').name('Draw one');
-    actions.add({ run: () => controller.dealCards({ count: 4 }) }, 'run').name('Deal four');
-    actions.add({ run: () => controller.flipSelected() }, 'run').name('Flip selected card');
-    actions.add({ run: () => controller.flipAllDealt() }, 'run').name('Flip all dealt');
-    actions.add({ run: () => controller.returnSelected() }, 'run').name('Put selected back (stop inspecting)');
-    actions.add({ run: () => controller.returnSelectedToDeck() }, 'run').name('Return selected to deck');
-    actions.add({ run: () => controller.discardSelected() }, 'run').name('Discard selected');
-    actions.add({ run: () => controller.returnAllToDeck() }, 'run').name('Return all to deck');
-    actions.add({ run: () => controller.cancelAnimations() }, 'run').name('Finish animations now');
-    actions.add({ run: () => controller.resetTable() }, 'run').name('Reset table');
+    actions.add({ run: () => t.shuffleDeck() }, 'run').name('Shuffle deck');
+    actions.add({ run: () => t.drawCard() }, 'run').name('Draw one');
+    actions.add({ run: () => t.dealCards({ count: 4 }) }, 'run').name('Deal four');
+    actions.add({ run: () => t.flipCard() }, 'run').name('Flip selected card');
+    actions.add({ run: () => t.flipAllDealt() }, 'run').name('Flip all dealt');
+    actions.add({ run: () => t.releaseCard() }, 'run').name('Put selected back (stop inspecting)');
+    actions.add({ run: () => t.returnCardToDeck() }, 'run').name('Return selected to deck');
+    actions.add({ run: () => t.discardCard() }, 'run').name('Discard selected');
+    actions.add({ run: () => t.returnAllToDeck() }, 'run').name('Return all to deck');
+    actions.add({ run: () => t.cancelAnimations() }, 'run').name('Finish animations now');
+    actions.add({ run: () => t.replayLast() }, 'run').name('Replay last action');
+    actions.add({ run: () => t.reset() }, 'run').name('Reset table');
 
     // Dice (M4). Buttons call the controller; settings write into config.dice and apply on release.
     const dice = config.dice;
     this.controller = controller;
     const diceFolder = this.gui.addFolder('Dice (D6)');
-    diceFolder.add({ run: () => controller.rollDice(1) }, 'run').name('Roll 1 die');
-    diceFolder.add({ run: () => controller.rollDice(2) }, 'run').name('Roll 2 dice');
-    diceFolder.add({ run: () => controller.rollDice(5) }, 'run').name('Roll 5 dice');
-    diceFolder.add({ run: () => controller.clearDice() }, 'run').name('Clear dice');
+    diceFolder.add({ run: () => t.rollDice({ count: 1 }) }, 'run').name('Roll 1 die');
+    diceFolder.add({ run: () => t.rollDice({ count: 2 }) }, 'run').name('Roll 2 dice');
+    diceFolder.add({ run: () => t.rollDice({ count: 5 }) }, 'run').name('Roll 5 dice');
+    diceFolder.add({ run: () => t.clearDice() }, 'run').name('Clear dice');
     this.diceReadout = { onTable: 0, lastResult: '-', physicsBodies: 0 };
     diceFolder.add(this.diceReadout, 'onTable').name('Dice on table').listen().disable();
     diceFolder.add(this.diceReadout, 'lastResult').name('Last result').listen().disable();
@@ -146,59 +156,54 @@ export class DebugPanel {
     anim.add(a.release, 'duration', 0.05, 1.5, 0.01).name('Release duration');
     anim.add(a.flip, 'duration', 0.1, 1.5, 0.01).name('Flip duration');
     anim.add(a.flip, 'inspectLift', 0, 1, 0.01).name('Inspect flip hop');
+    // One ease for every card animation that has one (hover, pickup, release, flip, draw).
+    const easePicker = { ease: EASE_PRESETS['Smooth (power2.inOut)'] };
+    anim.add(easePicker, 'ease', EASE_PRESETS).name('Easing preset').onChange((v) => {
+      for (const key of ['hover', 'pickup', 'release', 'flip', 'draw']) a[key].ease = v;
+      onChange();
+    });
 
-    const cam = this.gui.addFolder('Camera');
-    cam.add(config.camera, 'fov', 20, 70, 1).name('Field of view (deg)').onChange(applyCam);
-    cam.add(config.camera, 'pitch', 20, 85, 1).name('Downward angle (deg)').onChange(applyCam);
-    cam.add(config.camera, 'distance', 5, 25, 0.1).name('Distance').onChange(applyCam);
-    cam.add(config.camera, 'targetX', -5, 5, 0.1).name('Target X').onChange(applyCam);
-    cam.add(config.camera, 'targetZ', -5, 5, 0.1).name('Target Z').onChange(applyCam);
-    cam.add(config.camera, 'devOrbit').name('Dev orbit controls').listen().onChange((v) => camera.setDevOrbit(v));
+    // Sections register themselves here, so later milestones can add folders without editing this file.
+    this.updaters = [];
+    const ctx = { audio, onUpdate: (fn) => this.updaters.push(fn), gui: this.gui, config, camera, lighting, table, renderer, engine, controller, applyAll, onChange, refresh: () => this.refresh() };
+    this.sections = new Map();
+    this.registerSection = ({ id, build }) => {
+      const folder = build(ctx);
+      this.sections.set(id, folder);
+      return folder;
+    };
+    this.registerSection(cameraSection);
+    this.registerSection(lightingSection);
+    this.registerSection(materialsSection);
+    this.registerSection(audioSection);
 
-    const light = this.gui.addFolder('Lighting');
-    const key = light.addFolder('Key light');
-    key.addColor(config.lighting.key, 'color').onChange(applyLight);
-    key.add(config.lighting.key, 'intensity', 0, 8, 0.05).onChange(applyLight);
-    key.add(config.lighting.key, 'x', -15, 15, 0.1).name('position x').onChange(applyLight);
-    key.add(config.lighting.key, 'y', 3, 25, 0.1).name('position y').onChange(applyLight);
-    key.add(config.lighting.key, 'z', -15, 15, 0.1).name('position z').onChange(applyLight);
-    const amb = light.addFolder('Ambient');
-    amb.addColor(config.lighting.ambient, 'skyColor').onChange(applyLight);
-    amb.addColor(config.lighting.ambient, 'groundColor').onChange(applyLight);
-    amb.add(config.lighting.ambient, 'intensity', 0, 3, 0.05).onChange(applyLight);
-    const fill = light.addFolder('Fill');
-    fill.addColor(config.lighting.fill, 'color').onChange(applyLight);
-    fill.add(config.lighting.fill, 'intensity', 0, 3, 0.05).onChange(applyLight);
-    const shadow = light.addFolder('Shadows');
-    shadow.add(config.lighting.key, 'shadowBias', -0.005, 0.005, 0.0001).name('bias').onChange(applyLight);
-    shadow.add(config.lighting.key, 'shadowNormalBias', 0, 0.2, 0.005).name('normal bias').onChange(applyLight);
-    shadow.add(config.lighting.key, 'shadowRadius', 0, 10, 0.5).name('softness').onChange(applyLight);
-    shadow.add(config.scene.render, 'shadowQuality', [512, 1024, 2048, 4096]).name('resolution').onChange(applyRender);
-    light.add(config.scene.render, 'exposure', 0.2, 3, 0.05).onChange(applyRender);
-
-    const mat = this.gui.addFolder('Materials');
-    mat.addColor(config.scene.table, 'color').name('Table colour').onChange(applyTable);
-    mat.add(config.scene.table, 'roughness', 0.2, 1, 0.01).name('Table roughness').onChange(applyTable);
-    mat.add(config.scene.table, 'bumpScale', 0, 3, 0.05).name('Table grain depth').onChange(applyTable);
-    mat.add(config.scene.table, 'width', 12, 40, 0.5).name('Table width (rebuild)').onFinishChange(rebuildTable);
-    mat.add(config.scene.table, 'depth', 10, 30, 0.5).name('Table depth (rebuild)').onFinishChange(rebuildTable);
-
-    const perf = this.gui.addFolder('Performance');
-    const readout = { fps: '-', frameMs: '-', drawCalls: 0, triangles: 0 };
-    perf.add(readout, 'fps').listen().disable();
-    perf.add(readout, 'frameMs').name('CPU frame (ms)').listen().disable();
-    perf.add(readout, 'drawCalls').name('Draw calls').listen().disable();
-    perf.add(readout, 'triangles').name('Triangles').listen().disable();
-    perf.add(renderer, 'pixelRatio', 0.5, 2, 0.25).name('Pixel ratio').onChange((v) => renderer.setPixelRatio(v));
-    this.readout = readout;
+    const perf = this.registerSection(performanceSection);
     this.engine = engine;
     this.renderer = renderer;
 
-    new PresetsPanel({ gui: this.gui, config, controller, applyAll });
+    const presets = this.registerSection(presetsSection);
     this.gui.add({ resetDefaults: onReset }, 'resetDefaults').name('Restore default settings');
 
+    // Collapsible keyboard help (key list as read-only rows).
+    const help = this.gui.addFolder('Keyboard shortcuts');
+    for (const [key, text] of SHORTCUT_HELP) help.add({ [key]: text }, key).disable();
+
     // Keep the panel short: only the card-related folders start open.
-    for (const folder of [cam, light, mat, perf, deck, discard, shuffle, anim]) folder.close();
+    for (const folder of [perf, deck, discard, shuffle, anim, help]) folder.close();
+
+    const toggle = (folder) => folder.open(folder._closed);
+    this.shortcuts = new Shortcuts({
+      S: () => t.shuffleDeck(),
+      D: () => t.drawCard(),
+      4: () => t.dealCards({ count: 4 }),
+      R: () => t.reset(),
+      X: () => t.cancelAnimations(),
+      Y: () => t.replayLast(),
+      T: () => (this.gui._hidden ? this.gui.show() : this.gui.hide()),
+      H: () => { this.gui.show(); toggle(help); },
+      P: () => { this.gui.show(); toggle(presets); },
+      O: () => { this.gui.show(); toggle(anim); },
+    });
 
     // Remember open/closed folders (config.debugUI.closedFolders) and report
     // every change so main.js can autosave. Folders are keyed by title path.
@@ -221,12 +226,7 @@ export class DebugPanel {
 
   // Called from the engine loop; cheap (a few property writes).
   update() {
-    const { stats } = this.engine;
-    const info = this.renderer.info.render;
-    this.readout.fps = stats.fps.toFixed(0);
-    this.readout.frameMs = stats.frameMs.toFixed(2);
-    this.readout.drawCalls = info.calls;
-    this.readout.triangles = info.triangles;
+    for (const fn of this.updaters) fn();
 
     const { controller, diceReadout: d } = this;
     d.onTable = controller.dice.length;
@@ -243,6 +243,7 @@ export class DebugPanel {
   }
 
   dispose() {
+    this.shortcuts.dispose();
     this.gui.destroy();
   }
 }

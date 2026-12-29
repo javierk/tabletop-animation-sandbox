@@ -11,6 +11,8 @@ import { Engine } from './core/Engine.js';
 import { Table } from './objects/Table.js';
 import { DebugPanel } from './sandbox/DebugPanel.js';
 import { SandboxController } from './sandbox/SandboxController.js';
+import { Tabletop } from './api/Tabletop.js';
+import { AudioManager } from './audio/AudioManager.js';
 import { PhysicsWorld } from './physics/PhysicsWorld.js';
 
 // Milestone 1 bootstrap. Later milestones route this through api/Tabletop.js.
@@ -19,6 +21,7 @@ const config = createRuntimeConfig();
 // Overlay the saved settings (if any) before any system reads the config.
 loadSavedConfig(config);
 const autosave = createAutosave(config);
+const audio = new AudioManager(config.audio); // silent until sounds are added; starts after the first click/key
 
 const scene = createScene(config.scene);
 const renderer = new Renderer(canvas, config.scene);
@@ -47,6 +50,7 @@ function applyAllConfig() {
   table.rebuild();
   table.applyMaterialConfig();
   physics.applyConfig();
+  audio.applyConfig();
   controller.applyAll();
   panel?.refresh();
   saveConfig(config);
@@ -75,12 +79,18 @@ function deepAssign(target, source) {
   }
 }
 
-const controller = new SandboxController({ scene, engine, gameCamera, canvas, config, physics });
-panel = new DebugPanel({ config, camera: gameCamera, lighting, table, renderer, engine, controller, onReset: restoreDefaults, applyAll: applyAllConfig, onChange: autosave });
+// Registered before the controller so the camera moves first each frame and hover
+// raycasts (run by the controller's updatable) use the pose that will be rendered.
+engine.addUpdatable((delta) => gameCamera.update(delta));
 
-engine.addUpdatable(() => gameCamera.update());
+const controller = new SandboxController({ scene, engine, gameCamera, canvas, config, physics, audio });
+// Parallax reads the existing pointer/selection state instead of adding its own listeners.
+gameCamera.setParallaxSource(() => ({ pointer: controller.input.pointer, inspecting: !!controller.selection.inspected }));
+const tabletop = new Tabletop({ controller, engine });
+panel = new DebugPanel({ tabletop, config, camera: gameCamera, lighting, table, renderer, engine, controller, onReset: restoreDefaults, applyAll: applyAllConfig, onChange: autosave, audio });
+
 engine.addUpdatable(() => panel.update());
-engine.start();
+tabletop.initialize();
 
 // Handy for console inspection while developing.
-window.__sandbox = { config, engine, scene, renderer, gameCamera, lighting, table, controller, physics, tools };
+window.__sandbox = { config, engine, scene, renderer, gameCamera, lighting, table, controller, physics, tools, audio, tabletop };

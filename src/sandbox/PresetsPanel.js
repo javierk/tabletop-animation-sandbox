@@ -27,6 +27,7 @@ export class PresetsPanel {
     this.status = { text: 'Ready' };
 
     const folder = gui.addFolder('Presets & Resets');
+    this.folder = folder;
 
     const built = folder.addFolder('Built-in presets');
     built.add(this.ui, 'animationPreset', listPresets('animation')).name('Animation preset');
