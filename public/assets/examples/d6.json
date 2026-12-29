@@ -1,0 +1,1 @@
+{ "call": "tabletop.setDiceSkin({ 1: '/assets/dice/faces/face-1.png', 2: '/assets/dice/faces/face-2.png', 3: '/assets/dice/faces/face-3.png', 4: '/assets/dice/faces/face-4.png', 5: '/assets/dice/faces/face-5.png', 6: '/assets/dice/faces/face-6.png' })", "note": "Faces are keyed by value (1-6), never by position." }

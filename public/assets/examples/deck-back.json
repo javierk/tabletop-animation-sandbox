@@ -1,0 +1,1 @@
+{ "call": "tabletop.setAllCardBacks('/assets/cards/backs/back.png')", "note": "One back for every card. Never called = the default procedural back." }

@@ -1,0 +1,1 @@
+{ "call": "tabletop.setCardFront('J-spades', '/assets/cards/fronts/11_spades_01.png')", "note": "Card ids: 2-10, J, Q, K, A + '-' + spades|clubs|hearts|diamonds (hearts/diamonds only 2-10)." }

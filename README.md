@@ -61,6 +61,8 @@ npm run preview  # serve the production build
 ## Asset Playground (Milestone 6, step 8)
 Click **Assets** (top left) to import PNG/WebP/JPEG files (drop or pick; stored only in this browser) and use them on cards, dice faces and the table, tune fit/filtering/transform, save skins, and reset. **Hide UI** (bottom left) or key **U** hides all panels. It only calls the `window.__sandbox.tabletop` API; appearance never changes geometry, animation or physics.
 
+Docs: docs/ASSETS.md (how to import art), SKINS.md, ARCHITECTURE.md, CONFIGURATION.md, ROADMAP.md, CHANGELOG.md; AGENTS.md for contributors. Static art goes in public/assets/ (see its README).
+
 ## Layout
 `src/core` engine/renderer/camera/lighting · `src/objects` table · `src/materials` · `src/config` defaults + runtime copy · `src/sandbox` debug panel. Units: 1 world unit = 10 cm, Y = 0 is the tabletop.
 
@@ -72,4 +74,4 @@ Click **Assets** (top left) to import PNG/WebP/JPEG files (drop or pick; stored 
 - Headless browser testing runs at about 11 fps, so screenshots are snapshots. Judge motion in a real browser.
 
 ## Not done yet
-M6 artwork/skins, automated test runner in the project (tests were run from a scratchpad outside the project), physics debug view, per-collision dice sounds, the remaining docs/ files planned for M7. Motion and feel of M5 additions are untested in a real browser.
+Composite cards and extra material maps (6.8/6.9), automated test runner in the project (tests were run from a scratchpad outside the project), physics debug view, per-collision dice sounds, the remaining docs/ files planned for M7. Motion and feel of M5 additions are untested in a real browser.

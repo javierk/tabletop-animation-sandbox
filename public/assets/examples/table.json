@@ -1,0 +1,1 @@
+{ "calls": ["tabletop.setTableTexture('/assets/table/table.png')", "tabletop.setTableTransform({ repeatX: 1, repeatY: 1, scale: 1, rotation: 0 })", "tabletop.setTableMaterial({ tint: '#ffffff', roughness: 0.8, metalness: 0 })"] }

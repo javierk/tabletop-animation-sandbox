@@ -1,0 +1,15 @@
+{
+  "type": "tabletop-skins",
+  "version": 1,
+  "skins": [
+    {
+      "name": "Example skin (static files)",
+      "data": {
+        "version": 1,
+        "cards": { "fit": "cover", "filter": "illustrated", "slots": { "J-spades:front": "/assets/cards/fronts/11_spades_01.png" }, "edges": {}, "defaultBack": "/assets/cards/backs/back.png" },
+        "dice": { "filter": "pixel", "faces": { "1": "/assets/dice/faces/face-1.png" }, "symbols": {} },
+        "table": { "filter": "illustrated", "transform": { "repeatX": 1, "repeatY": 1, "rotation": 0, "scale": 1 }, "material": {}, "texture": "/assets/table/table.png" }
+      }
+    }
+  ]
+}
