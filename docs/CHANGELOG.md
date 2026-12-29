@@ -1,5 +1,11 @@
 # Changelog
 
+## Manual review done (2026-12-29)
+- The user completed the manual review of M5-M7 (motion, feel, art). ROADMAP, FINAL_REPORT section 5, PROJECT_CONTEXT, HANDOFF and MILESTONE_8 updated to say so.
+
+## Milestone 8 documented (2026-12-29)
+- Added docs/MILESTONE_8.md (tabletop components: life gems, hero miniature with 18-space room track, relic tokens) and a planned row in ROADMAP.md. Documentation only, no code changes.
+
 ## Extra hotkeys (2026-12-29)
 - New shortcuts: Q discard selected card, 1/2/3/5 roll that many dice (same re-throw behaviour as the panel buttons).
 - Added to the in-app help list and README; new tests/shortcuts.test.mjs.

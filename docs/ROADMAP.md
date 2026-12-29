@@ -3,14 +3,15 @@
 | Milestone | Status |
 |---|---|
 | M1 Foundation, M2 Cards, M3 Deck animations, M4 Dice | Done |
-| M5 Animation laboratory and dev tools | Done in code (see below); motion/feel not yet judged in a real browser |
-| M6 Custom artwork, sprites, asset playground | Done in code (steps 0-9); look/feel not judged by eye; 6.8 composite cards and 6.9 extra maps are future |
-| M7 Validation, documentation, stabilization | Done in code: Node tests (44, pass), browser stability script (6 checks, pass), docs, final report ([FINAL_REPORT.md](FINAL_REPORT.md)). Manual review of motion, feel and art is still needed |
+| M5 Animation laboratory and dev tools | Done in code (see below); manual review completed by the user (2026-12-29) |
+| M6 Custom artwork, sprites, asset playground | Done in code (steps 0-9); manual review completed by the user (2026-12-29); 6.8 composite cards and 6.9 extra maps are future |
+| M7 Validation, documentation, stabilization | Done in code: Node tests (44, pass), browser stability script (6 checks, pass), docs, final report ([FINAL_REPORT.md](FINAL_REPORT.md)). Manual review of motion, feel and art completed by the user (2026-12-29). M7 is complete |
+| M8 Tabletop components (life gems, hero miniature + 18-space room track, relic tokens) | Planned, not started. Full spec in [MILESTONE_8.md](MILESTONE_8.md). M7 prerequisite is met (manual review done); the production build must still pass before starting; steps 8.0-8.8, one at a time, 8.0 is plan-only |
 
 ## What M7 delivered so far
 - `npm test`: 44 Node tests. `npm run test:browser`: 6 browser checks (see [ARCHITECTURE.md](ARCHITECTURE.md#tests)).
 - Docs: PROJECT_CONTEXT, ANIMATIONS, ART_DIRECTION added; README, AGENTS, ARCHITECTURE, ROADMAP, CHANGELOG updated.
-- Final report: [FINAL_REPORT.md](FINAL_REPORT.md) (tests passed, failed, not runnable, manual tests still needed).
+- Final report: [FINAL_REPORT.md](FINAL_REPORT.md) (tests passed, failed, not runnable, manual tests; the manual tests were completed by the user on 2026-12-29).
 
 ## What M5 delivered
 Config categories + saved settings (localStorage) - presets and per-category resets - settings export/import - extensible panel sections - keyboard shortcuts - easing presets - camera parallax - performance counters - audio (silent, no files shipped, see AUDIO.md) - `api/Tabletop.js` facade with events and replay-last-action.

@@ -33,7 +33,8 @@ These passed when they were written (earlier sessions) but their scripts live in
 - `restoreDefaults()` mid-animation as a direct call: it is not exposed on `window.__sandbox`. It is covered only indirectly through per-category resets.
 - Animations, Rapier physics, AssetStore and AssetManager are not in the Node test suite (they need a browser); they are covered only by the browser script and earlier scratchpad checks.
 
-## 5. Manual tests still needed (by a person, in a real browser)
+## 5. Manual tests (by a person, in a real browser): COMPLETED by the user, 2026-12-29
+The list below is what was reviewed. Results were reported by the user; no per-item notes were recorded.
 1. **Motion feel:** hover, pick up, inspect, flip, release; draw, deal four, return, discard; all four shuffle styles. The first shuffle was rewritten after the user disliked it, and later styles have been judged only partly.
 2. **Dice feel:** throw force and spin, settle time, camera view of the landing area; dice result equals the visible top face (checked by tests of the maths and in headless frames, not by eye).
 3. **Camera parallax** (feel, hover stability, touch). Amounts were tuned by guess.

@@ -28,9 +28,9 @@ An **animation laboratory** for a digital tabletop card game. It shows a seated,
 Vanilla JavaScript (ES modules), Vite, three.js, GSAP (animation tweens), Rapier (physics, WASM), lil-gui (debug panel), Howler (audio). No framework.
 
 ## Status
-Milestones 1 to 6 are done in code. Milestone 7 (validation and documentation) is in progress. See [ROADMAP.md](ROADMAP.md) for the milestone table and [CHANGELOG.md](CHANGELOG.md) for what changed when.
+Milestones 1 to 7 are done (M7 validation and documentation included). Milestone 8 (tabletop components) is documented in [MILESTONE_8.md](MILESTONE_8.md) but not started. See [ROADMAP.md](ROADMAP.md) for the milestone table and [CHANGELOG.md](CHANGELOG.md) for what changed when.
 
-Not yet judged: the motion and feel of the animations and dice in a real browser, and the look of the artwork. Automated tests check logic and mechanics, not how things look or move. See the "Not done" list in [ROADMAP.md](ROADMAP.md).
+The motion and feel of the animations and dice and the look of the artwork were reviewed manually by the user in a real browser (completed 2026-12-29). Automated tests check logic and mechanics, not how things look or move. See the "Not done" list in [ROADMAP.md](ROADMAP.md).
 
 ## Working rules for contributors
 - Read [AGENTS.md](../AGENTS.md) first. It lists the hard rules (animation only through `AnimationManager`, appearance independent of geometry, animation and physics, textures disposed only through `AssetManager`).

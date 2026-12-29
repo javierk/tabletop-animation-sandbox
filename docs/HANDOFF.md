@@ -1,4 +1,4 @@
-# Handoff: Milestones 1-7 done in code (M7 Step 4 final report written: docs/FINAL_REPORT.md). Next: user's manual review, then commit if asked
+# Handoff: Milestones 1-7 done in code (M7 Step 4 final report written: docs/FINAL_REPORT.md). User's manual review COMPLETED 2026-12-29. Next: Milestone 8 (spec in docs/MILESTONE_8.md, not started)
 
 Read this first, then `README.md`. Milestones 1 (foundation), 2 (cards) and 3 (deck animations) are done and pushed to GitHub. Milestone 4 (dice) is done in code and browser-tested, but not committed or pushed (the user has not asked for that yet). Next: Milestone 5 (animation laboratory).
 
