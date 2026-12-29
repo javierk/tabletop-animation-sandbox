@@ -83,8 +83,11 @@ export function createTableMaterial(config) {
   return material;
 }
 
-export function applyTableMaterialConfig(material, config) {
-  material.color.set(config.color);
-  material.roughness = config.roughness;
+// `overrides` ({ tint, roughness, metalness }) are set by TableAppearance and win over the config,
+// so re-applying the config (panel, presets) does not wipe an imported look.
+export function applyTableMaterialConfig(material, config, overrides = {}) {
+  material.color.set(overrides.tint ?? config.color);
+  material.roughness = overrides.roughness ?? config.roughness;
+  material.metalness = overrides.metalness ?? 0;
   material.bumpScale = config.bumpScale;
 }

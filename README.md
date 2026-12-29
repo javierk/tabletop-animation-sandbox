@@ -58,6 +58,9 @@ npm run preview  # serve the production build
 - `src/api/Tabletop.js` (`window.__sandbox.tabletop`): public facade (shuffleDeck, drawCard, dealCards, pickCard, releaseCard, flipCard, moveCard, discardCard, returnCardToDeck, rollDice, reset, dispose, events, replayLast). The panel and shortcuts use it
 - Roadmap and M6 extension points: docs/ROADMAP.md
 
+## Asset Playground (Milestone 6, step 8)
+Click **Assets** (top left) to import PNG/WebP/JPEG files (drop or pick; stored only in this browser) and use them on cards, dice faces and the table, tune fit/filtering/transform, save skins, and reset. **Hide UI** (bottom left) or key **U** hides all panels. It only calls the `window.__sandbox.tabletop` API; appearance never changes geometry, animation or physics.
+
 ## Layout
 `src/core` engine/renderer/camera/lighting · `src/objects` table · `src/materials` · `src/config` defaults + runtime copy · `src/sandbox` debug panel. Units: 1 world unit = 10 cm, Y = 0 is the tabletop.
 

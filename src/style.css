@@ -75,3 +75,33 @@ html, body {
   --string-color: #e2b95a;
   --font-family: system-ui, sans-serif;
 }
+
+/* ---- Asset Playground (left side; lil-gui lives on the right) ---- */
+.ap-root { position: fixed; top: 8px; left: 8px; z-index: 20; font: 12px/1.35 system-ui, sans-serif; color: #e6dccb; max-height: calc(100vh - 16px); display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+.ap-hide { position: fixed; bottom: 8px; left: 8px; z-index: 21; font: 11px system-ui, sans-serif; background: #2a2118; color: #e6dccb; border: 1px solid #5a4a38; border-radius: 4px; padding: 3px 8px; cursor: pointer; }
+.ap-hide.faded { opacity: 0.35; }
+.ap-hide.faded:hover { opacity: 1; }
+.ap-root button, .ap-root select, .ap-root input[type=text] { font: inherit; background: #2a2118; color: #e6dccb; border: 1px solid #5a4a38; border-radius: 4px; padding: 3px 8px; cursor: pointer; }
+.ap-root button:hover { background: #3a2e20; }
+.ap-body { width: 340px; max-height: calc(100vh - 56px); overflow-y: auto; background: rgba(20, 15, 10, 0.94); border: 1px solid #5a4a38; border-radius: 6px; padding: 8px; box-sizing: border-box; }
+.ap-body[hidden], .ap-page[hidden] { display: none; }
+.ap-drop { border: 2px dashed #5a4a38; border-radius: 6px; padding: 14px 8px; text-align: center; cursor: pointer; margin-bottom: 8px; }
+.ap-drop.over { border-color: #d9a85a; background: rgba(217, 168, 90, 0.12); }
+.ap-tabs { display: flex; gap: 4px; margin-bottom: 8px; }
+.ap-tabs button.active { background: #6b5333; }
+.ap-page { display: flex; flex-direction: column; gap: 6px; }
+.ap-page h4 { margin: 8px 0 2px; font-size: 12px; color: #d9a85a; }
+.ap-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.ap-row label { width: 74px; flex: none; }
+.ap-row select { flex: 1; min-width: 0; }
+.ap-row input[type=range] { flex: 1; min-width: 0; }
+.ap-val { width: 38px; text-align: right; }
+.ap-preview { width: 40px; height: 40px; object-fit: contain; background: #111; border: 1px solid #5a4a38; }
+.ap-thumb { width: 32px; height: 32px; object-fit: contain; background: #111; border: 1px solid #5a4a38; flex: none; }
+.ap-item { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.ap-item span { flex: 1; min-width: 80px; overflow-wrap: anywhere; }
+.ap-list { display: flex; flex-direction: column; gap: 4px; }
+.ap-face { border: 1px solid #3a2e20; border-radius: 4px; padding: 4px 6px; }
+.ap-note { opacity: 0.7; }
+.ap-status { margin-top: 8px; white-space: pre-line; color: #b8d9a0; }
+.ap-status.error { color: #f0a090; }

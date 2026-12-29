@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { mulberry32 } from '../utils/math.js';
+import { POKER_SPECS } from '../objects/pokerDeck.js';
 
 // Procedural placeholder art. Replace by loading real images in
 // AssetManager and passing them to Card instead of these textures.
@@ -55,22 +56,25 @@ function drawGem(ctx, cx, cy, r, color) {
   ctx.stroke();
 }
 
-export const FAMILIES = [
-  { name: 'Sun', color: '#9b2d20', draw: drawSun },
-  { name: 'Moon', color: '#2f4c7a', draw: drawMoon },
-  { name: 'Star', color: '#2f6a47', draw: drawStar },
-  { name: 'Gem', color: '#5d3a7a', draw: drawGem },
-];
+const glyph = (ch) => (ctx, cx, cy, r, color) => {
+  ctx.fillStyle = color;
+  ctx.font = `${Math.round(r * 2)}px Georgia, "Segoe UI Symbol", serif`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(ch, cx, cy);
+  ctx.textBaseline = 'alphabetic';
+};
 
-// 4 families x 5 values = 20 distinguishable cards.
-export const CARD_SPECS = FAMILIES.flatMap((family) =>
-  [1, 2, 3, 4, 5].map((value) => ({
-    id: `${family.name.toLowerCase()}-${value}`,
-    label: `${family.name} ${value}`,
-    family,
-    value,
-  })),
-);
+// One look per suit (placeholder art until real card pictures are imported).
+export const FAMILIES = {
+  spades: { name: 'Spades', color: '#2e3a52', draw: glyph('\u2660') },
+  clubs: { name: 'Clubs', color: '#2f6a47', draw: glyph('\u2663') },
+  hearts: { name: 'Hearts', color: '#9b2d20', draw: glyph('\u2665') },
+  diamonds: { name: 'Diamonds', color: '#a8561d', draw: glyph('\u2666') },
+};
+
+// 44-card poker-style deck (see objects/pokerDeck.js).
+export const CARD_SPECS = POKER_SPECS.map((p) => ({ id: p.id, label: p.label, family: FAMILIES[p.suit], value: p.rank, number: p.number }));
 
 function newCanvas() {
   const canvas = document.createElement('canvas');
@@ -114,7 +118,7 @@ function paintParchment(ctx, rand) {
 }
 
 export function createFrontTexture(spec) {
-  const rand = mulberry32(spec.value * 101 + spec.family.name.length * 977 + spec.family.name.charCodeAt(0));
+  const rand = mulberry32(spec.number * 101 + spec.family.name.length * 977 + spec.family.name.charCodeAt(0));
   const [canvas, ctx] = newCanvas();
   const { family, value } = spec;
   paintParchment(ctx, rand);

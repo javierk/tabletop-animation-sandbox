@@ -1,6 +1,7 @@
 import { AssetManager } from '../core/AssetManager.js';
 import { CardResources } from '../objects/CardResources.js';
 import { createPlaceholderCards } from '../objects/placeholderCards.js';
+import { CardAppearance } from '../objects/CardAppearance.js';
 import { Deck } from '../objects/Deck.js';
 import { DiscardPile } from '../objects/DiscardPile.js';
 import { DeckAnimations } from '../animations/DeckAnimations.js';
@@ -15,20 +16,29 @@ import { SelectionManager } from '../interaction/SelectionManager.js';
 import { InspectionControls } from '../interaction/InspectionControls.js';
 import { DEG } from '../utils/math.js';
 import { Dice, DiceResources } from '../objects/Dice.js';
+import { DiceAppearance } from '../objects/DiceAppearance.js';
+import { TableAppearance } from '../objects/TableAppearance.js';
 import { DiceAnimations } from '../animations/DiceAnimations.js';
 
 // Composes the card systems and exposes the actions the debug panel calls.
 // (Milestone 5 moves these behind the public Tabletop API.)
 export class SandboxController {
-  constructor({ scene, engine, gameCamera, canvas, config, physics, audio }) {
+  constructor({ scene, engine, gameCamera, canvas, config, physics, audio, table }) {
     this.audio = audio;
     this.config = config;
     this.scene = scene;
     this.physics = physics;
     this.assets = new AssetManager();
+    this.tableAppearance = new TableAppearance({ assets: this.assets, table });
     this.resources = new CardResources(config.cards.card);
     this.cards = createPlaceholderCards(this.assets, this.resources, config.cards.card);
     this.deck = new Deck(scene, this.cards, config.cards);
+    this.cardAppearance = new CardAppearance({
+      assets: this.assets,
+      cards: this.cards,
+      getDeckCards: () => this.deck.cards,
+      cardConfig: config.cards.card,
+    });
     this.discard = new DiscardPile(config.cards);
     // Four fixed slots (null = empty), so removing one card never shifts the others.
     // Every card is in exactly one place: deck, a slot, or the discard pile. Bookkeeping
@@ -55,6 +65,7 @@ export class SandboxController {
 
     // Dice live in their own Rapier world: they never touch card objects.
     this.diceResources = new DiceResources(config.dice.die);
+    this.diceAppearance = new DiceAppearance({ assets: this.assets, resources: this.diceResources });
     this.diceAnimations = new DiceAnimations({ engine, physics, config: config.dice });
     this.dice = [];
     this.lastDiceResults = [];
@@ -320,10 +331,13 @@ export class SandboxController {
   dispose() {
     this.animationManager.killAll();
     this.clearDice();
+    this.diceAppearance.dispose();
     this.diceResources.dispose();
     this.controls.dispose();
     this.selection.dispose();
     this.input.dispose();
+    this.cardAppearance.dispose();
+    this.tableAppearance.dispose();
     this.cards.forEach((c) => c.dispose());
     this.resources.dispose();
     this.assets.dispose();

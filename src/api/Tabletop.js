@@ -1,4 +1,7 @@
 import { Emitter } from '../utils/helpers.js';
+import { resolveSource, assetIdOf, isAssetRef, ASSET_PREFIX } from '../assets/sourceRefs.js';
+import { buildAppearanceSave, applyAppearanceSave } from '../assets/appearancePersistence.js';
+import { SKIN_CATEGORIES, pickCategories, refsInSkin } from '../assets/SkinManager.js';
 
 // Public facade over the sandbox. The debug panel and shortcuts call ONLY this, so anything the
 // panel can do, outside code can do too. It adds no behaviour of its own except: argument
@@ -13,18 +16,34 @@ import { Emitter } from '../utils/helpers.js';
 //   'shuffle' | 'draw' | 'deal' | 'discard' | 'returnToDeck' | 'move' -> { result }
 //   'roll' -> { type, results }     'reset' -> {}           (fired when the action finishes)
 const SUPPORTED_DICE = ['D6'];
-const NOT_REPLAYABLE = ['reset', 'dispose', 'replayLast', 'initialize', 'cancelAnimations'];
+const NOT_REPLAYABLE = ['setCardFront', 'setCardBack', 'setDeckBack', 'setAllCardBacks', 'setCardFit', 'setCardEdge', 'restoreCardAppearance', 'setDiceFace', 'setDiceSkin', 'setDiceSymbol', 'inspectDiceFaces', 'restoreDiceAppearance', 'setFilterPreset', 'setTableTexture','setTableTransform', 'setTableMaterial', 'restoreTableAppearance', 'restoreDefaultAppearance', 'importAsset', 'removeAsset', 'clearImportedAssets', 'saveSkin', 'applySkin', 'duplicateSkin', 'renameSkin', 'deleteSkin', 'importSkins', 'removeUnusedAssets', 'resetAllStoredSettings', 'reset', 'dispose', 'replayLast', 'initialize', 'cancelAnimations'];
 
 export class Tabletop extends Emitter {
-  constructor({ controller, engine }) {
+  // assetStore: AssetStore for imported images (optional; without it 'asset:<id>' sources fail softly).
+  // onAppearanceChange: called after any appearance change (main.js uses it to autosave).
+  // resetSettings: main.js callback that puts config + saved config back to defaults.
+  // skins: SkinManager for saved looks (optional; skin methods answer null/false without it).
+  constructor({ controller, engine, assetStore = null, skins = null, onAppearanceChange = null, resetSettings = null }) {
     super();
+    this.skins = skins;
     this.controller = controller;
     this.engine = engine;
+    this.assetStore = assetStore;
+    this.resetSettings = resetSettings;
+    if (onAppearanceChange) this._setAppearanceHook(onAppearanceChange);
     this.lastAction = null; // { name, args } of the last replayable action
     this.initialized = false;
     this._offs = ['inspect', 'release', 'flip'].map((name) =>
       controller.selection.on(name, (card) => this.emit(name, { cardId: card.id })));
   }
+
+  _setAppearanceHook(fn) {
+    const c = this.controller;
+    for (const a of [c.cardAppearance, c.diceAppearance, c.tableAppearance]) a.onChange = fn;
+  }
+
+  // 'asset:<id>' -> File from the store (null if gone); URLs, Files and Blobs pass through.
+  _src(source) { return resolveSource(source, this.assetStore); }
 
   // Starts the render/physics loop. Safe to call twice.
   initialize() {
@@ -96,6 +115,202 @@ export class Tabletop extends Emitter {
 
   clearDice() { this.controller.clearDice(); return Promise.resolve(true); }
 
+  // ---- Card appearance (art only; never changes geometry, animation or physics) ----
+  // `source` = URL string, File or Blob. Resolve true when the art is showing, false when the
+  // card id is unknown, the file failed to load, or a newer request for the same side won.
+  // Not replayable (replayLast ignores them).
+  async setCardFront(id, source) {
+    const src = await this._src(source);
+    return src ? this.controller.cardAppearance.setFace(this._card(id), 'front', src) : false;
+  }
+
+  async setCardBack(id, source) {
+    const src = await this._src(source);
+    return src ? this.controller.cardAppearance.setFace(this._card(id), 'back', src) : false;
+  }
+
+  // Back for the cards that are in the deck right now. Resolves the number of cards changed.
+  async setDeckBack(source) {
+    const src = await this._src(source);
+    return src ? this.controller.cardAppearance.setDeckBack(src) : 0;
+  }
+
+  // Back for every card (also the default for cards added later). Resolves the number changed.
+  async setAllCardBacks(source) {
+    const src = await this._src(source);
+    return src ? this.controller.cardAppearance.setAllBacks(src) : 0;
+  }
+
+  // 'contain' | 'cover' | 'stretch'. Resolves false for an unknown mode.
+  setCardFit(mode) { return Promise.resolve(this.controller.cardAppearance.setFit(mode)); }
+
+  // Own edge look for one card: { color, roughness, metalness }.
+  setCardEdge(id, opts) {
+    return Promise.resolve(this.controller.cardAppearance.setEdge(this._card(id), opts));
+  }
+
+  // Removes every imported card picture and custom edge. Does not touch dice, table or the scene.
+  restoreCardAppearance() {
+    this.controller.cardAppearance.restoreDefaults();
+    return Promise.resolve(true);
+  }
+
+  // ---- Texture filtering (imported art only; procedural art is not affected) ----
+  // category: 'cards' | 'dice' | 'table'; preset: 'illustrated' (smooth) | 'pixel' (crisp, nearest).
+  // Resolves false for an unknown category or preset. Survives restore*Appearance (it is a setting).
+  setFilterPreset(category, preset) {
+    const c = this.controller;
+    const target = { cards: c.cardAppearance, dice: c.diceAppearance, table: c.tableAppearance }[category];
+    return Promise.resolve(target ? target.setFilterPreset(preset) : false);
+  }
+
+  // ---- Table appearance (art only; never changes the table size, collider or shadows) ----
+  // `source` = URL, File or Blob. Resolves true when showing, false on a failed load or a newer request winning.
+  async setTableTexture(source) {
+    const src = await this._src(source);
+    return src ? this.controller.tableAppearance.setTexture(src) : false;
+  }
+
+  // { repeatX, repeatY, rotation (degrees), scale } (any subset); applies to the imported texture.
+  setTableTransform(opts) { return Promise.resolve(this.controller.tableAppearance.setTransform(opts)); }
+
+  // { tint (css colour), roughness, metalness } (any subset); also works on the procedural wood.
+  setTableMaterial(opts) { return Promise.resolve(this.controller.tableAppearance.setMaterial(opts)); }
+
+  // Back to the procedural wood. Does not touch cards, dice or the scene.
+  restoreTableAppearance() {
+    this.controller.tableAppearance.restoreDefaults();
+    return Promise.resolve(true);
+  }
+
+  // ---- Dice appearance (art only; never changes geometry, physics or the rolled value) ----
+  // Faces are addressed by value 1-6. A picture shows on every die. `source` = URL, File or Blob.
+  // Resolves true when showing, false for a bad value, failed load or a newer request winning.
+  async setDiceFace(value, source) {
+    const src = await this._src(source);
+    return src ? this.controller.diceAppearance.setFace(value, src) : false;
+  }
+
+  // { 1: src, ..., 6: src } (any subset). Resolves how many faces are showing.
+  async setDiceSkin(sources) {
+    const entries = await Promise.all(Object.entries(sources ?? {}).map(async ([v, src]) => [v, await this._src(src)]));
+    return this.controller.diceAppearance.setSkin(Object.fromEntries(entries.filter(([, src]) => src)));
+  }
+
+  // Per-face symbol: { rotation (degrees), scale, offsetX, offsetY } (any subset).
+  setDiceSymbol(value, opts) { return Promise.resolve(this.controller.diceAppearance.setSymbolTransform(value, opts)); }
+
+  // Dev aid: tints the six faces by value (1 red ... 6 purple) so the mapping can be checked by eye.
+  inspectDiceFaces(on = true) {
+    this.controller.diceAppearance.setInspector(on);
+    return Promise.resolve(this.controller.diceAppearance.describeFaces());
+  }
+
+  // Removes every imported dice picture and symbol setting. Does not touch cards, table or the scene.
+  restoreDiceAppearance() {
+    this.controller.diceAppearance.restoreDefaults();
+    return Promise.resolve(true);
+  }
+
+  // ---- Imported images and persistence ----
+  // Imported pictures live in the browser's IndexedDB; use them as source 'asset:<id>' in any setter above.
+  // The chosen art and its settings are saved automatically and restored after a reload.
+
+  // Stores a PNG/WebP/JPEG File. Resolves { id, ref, meta } or { error: { code, message } }.
+  async importAsset(file, opts) {
+    if (!this.assetStore) return { error: { code: 'unavailable', message: 'No asset store.' } };
+    const res = await this.assetStore.add(file, opts);
+    return res.error ? res : { ...res, ref: ASSET_PREFIX + res.id };
+  }
+
+  // Reverts everything showing this image to procedural art, then deletes it. Accepts 'asset:<id>' or '<id>'.
+  // Resolves true if it existed.
+  async removeAsset(idOrRef) {
+    if (!this.assetStore || typeof idOrRef !== 'string') return false;
+    const id = idOrRef.startsWith(ASSET_PREFIX) ? assetIdOf(idOrRef) : idOrRef;
+    this._clearAssetFromArt(ASSET_PREFIX + id);
+    return this.assetStore.remove(id);
+  }
+
+  _clearAssetFromArt(ref) {
+    const c = this.controller;
+    for (const a of [c.cardAppearance, c.diceAppearance, c.tableAppearance]) a.clearAsset(ref);
+  }
+
+  // Deletes EVERY imported image (art using them goes back to procedural). The UI must ask the
+  // user first; here { confirmed: true } is required, otherwise nothing happens and this resolves false.
+  async clearImportedAssets({ confirmed = false } = {}) {
+    if (!confirmed || !this.assetStore) return false;
+    for (const meta of await this.assetStore.list()) this._clearAssetFromArt(ASSET_PREFIX + meta.id);
+    return this.assetStore.clear();
+  }
+
+  // Cards, dice and table back to procedural art (filter presets stay: they are settings).
+  // Imported images and saved skins are kept.
+  restoreDefaultAppearance() {
+    const c = this.controller;
+    c.cardAppearance.restoreDefaults();
+    c.diceAppearance.restoreDefaults();
+    c.tableAppearance.restoreDefaults();
+    return Promise.resolve(true);
+  }
+
+  // Puts every setting and the saved appearance back to defaults and clears what was saved.
+  // Imported images are kept (use clearImportedAssets for those). Needs { confirmed: true }.
+  async resetAllStoredSettings({ confirmed = false } = {}) {
+    if (!confirmed || !this.resetSettings) return false;
+    await this.restoreDefaultAppearance();
+    for (const cat of ['cards', 'dice', 'table']) await this.setFilterPreset(cat, 'illustrated');
+    this.controller.cardAppearance.setFit('cover');
+    this.resetSettings();
+    return true;
+  }
+
+  // ---- Skins (named, saved looks: references + settings only, never image bytes) ----
+  // Applying a skin only changes art; cards, dice, physics and animations keep running untouched.
+  // `categories` is any of 'cards' | 'dice' | 'table' (default all).
+
+  listSkins() { return this.skins ? this.skins.list() : []; }
+
+  // Saves the current look. Same name overwrites. Resolves { id, name } or null.
+  saveSkin(name, { categories = SKIN_CATEGORIES } = {}) {
+    if (!this.skins) return null;
+    const c = this.controller;
+    const snapshot = buildAppearanceSave({ cards: c.cardAppearance, dice: c.diceAppearance, table: c.tableAppearance });
+    return this.skins.save(name, pickCategories(snapshot, categories));
+  }
+
+  // Each chosen category is first put back to procedural art, then the skin's art is loaded, so a
+  // skin REPLACES the look. Resolves the number of images that could not load (0 = all fine), or
+  // false for an unknown skin.
+  async applySkin(idOrName, { categories = SKIN_CATEGORIES } = {}) {
+    const data = this.skins?.get(idOrName);
+    if (!data) return false;
+    const cats = SKIN_CATEGORIES.filter((c) => categories.includes(c));
+    const c = this.controller;
+    if (cats.includes('cards')) c.cardAppearance.restoreDefaults();
+    if (cats.includes('dice')) c.diceAppearance.restoreDefaults();
+    if (cats.includes('table')) c.tableAppearance.restoreDefaults();
+    return applyAppearanceSave(pickCategories(data, cats), this);
+  }
+
+  duplicateSkin(idOrName) { return this.skins?.duplicate(idOrName) ?? null; }
+  renameSkin(idOrName, newName) { return this.skins?.rename(idOrName, newName) ?? false; }
+  deleteSkin(idOrName) { return this.skins?.delete(idOrName) ?? false; }
+  exportSkins(idsOrNames) { return this.skins ? this.skins.exportJson(idsOrNames) : null; }
+  importSkins(jsonText) { return this.skins ? this.skins.importJson(jsonText) : { error: 'Skins are unavailable.' }; }
+
+  // Deletes imported images that neither the current look nor any saved skin uses.
+  // Resolves the removed asset ids.
+  async removeUnusedAssets() {
+    if (!this.assetStore) return [];
+    const c = this.controller;
+    const current = buildAppearanceSave({ cards: c.cardAppearance, dice: c.diceAppearance, table: c.tableAppearance });
+    const refs = new Set([...refsInSkin(current), ...(this.skins?.usedRefs() ?? [])]);
+    const ids = [...refs].filter(isAssetRef).map(assetIdOf);
+    return this.assetStore.removeUnused(ids);
+  }
+
   flipAllDealt() { return this._run('flipAllDealt', [], () => this.controller.flipAllDealt(), null); }
 
   returnAllToDeck() { return this._run('returnAllToDeck', [], () => this.controller.returnAllToDeck(), 'returnToDeck'); }
@@ -120,6 +335,7 @@ export class Tabletop extends Emitter {
   get canReplay() { return this.lastAction !== null; }
 
   dispose() {
+    this._setAppearanceHook(() => {}); // disposing restores procedural art; that must not overwrite the saved art
     this._offs.forEach((off) => off());
     this.clear();
     this.controller.dispose();

@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { createDiceMaterials, applyDiceMaterialConfig } from '../materials/DiceMaterial.js';
-import { D6_FACES, PIP_LAYOUTS } from './diceFaces.js';
+import { D6_FACES, PIP_LAYOUTS, groupIndexForValue, faceIndexForValue } from './diceFaces.js';
 
 const PIP_RADIUS = 0.085; // in unit-cube space, scaled by die size
 const PIP_SPACING = 0.25; // distance of an outer pip from the face centre
@@ -23,22 +23,30 @@ export class DiceResources {
     applyDiceMaterialConfig(this.materials, this.config);
   }
 
+  // Body material of the face that holds `value` (looked up by normal, never by index = value).
+  faceMaterial(value) { return this.materials.faces[groupIndexForValue(value)]; }
+
+  // Pip material of that face; hiding it hides only that face's pips.
+  pipMaterial(value) { return this.materials.pips[faceIndexForValue(value)]; }
+
   dispose() {
     this.bodyGeometry.dispose();
     this.pipGeometry.dispose();
-    this.materials.body.dispose();
-    this.materials.pip.dispose();
+    this.materials.faces.forEach((m) => m.dispose());
+    this.materials.pips.forEach((m) => m.dispose());
   }
 }
 
-// All 21 pips merged into one geometry (one draw call for the pips of a die).
+// All 21 pips merged into one geometry with one group per face (group i = D6_FACES[i], so it
+// matches materials.pips). Still one draw call per face for the pips of a die.
 function buildPipGeometry() {
   const disc = new THREE.CircleGeometry(PIP_RADIUS, 20); // faces +Z
-  const parts = [];
+  const perFace = [];
   const forward = new THREE.Vector3(0, 0, 1);
   for (const { value, normal } of D6_FACES) {
     const n = new THREE.Vector3(...normal);
     const q = new THREE.Quaternion().setFromUnitVectors(forward, n);
+    const parts = [];
     for (const [px, py] of PIP_LAYOUTS[value]) {
       const offset = new THREE.Vector3(px * PIP_SPACING * 2, py * PIP_SPACING * 2, 0).applyQuaternion(q);
       const matrix = new THREE.Matrix4().compose(
@@ -48,10 +56,12 @@ function buildPipGeometry() {
       );
       parts.push(disc.clone().applyMatrix4(matrix));
     }
+    perFace.push(mergeGeometries(parts));
+    parts.forEach((p) => p.dispose());
   }
   disc.dispose();
-  const merged = mergeGeometries(parts);
-  parts.forEach((p) => p.dispose());
+  const merged = mergeGeometries(perFace, true); // useGroups: one group per face
+  perFace.forEach((g) => g.dispose());
   return merged;
 }
 
@@ -65,8 +75,8 @@ export class Dice {
     this.type = 'd6';
 
     this.mesh = new THREE.Group();
-    const body = new THREE.Mesh(resources.bodyGeometry, resources.materials.body);
-    const pips = new THREE.Mesh(resources.pipGeometry, resources.materials.pip);
+    const body = new THREE.Mesh(resources.bodyGeometry, resources.materials.faces);
+    const pips = new THREE.Mesh(resources.pipGeometry, resources.materials.pips);
     body.castShadow = pips.castShadow = true;
     body.receiveShadow = pips.receiveShadow = true;
     this.mesh.add(body, pips);

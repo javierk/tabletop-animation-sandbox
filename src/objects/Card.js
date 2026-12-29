@@ -32,6 +32,11 @@ export class Card {
     this.tilt = new THREE.Group();
     this.root.add(this.tilt);
 
+    // Procedural art is kept so custom art can always be removed again.
+    this.proceduralFront = frontTexture;
+    this.proceduralBack = backTexture;
+    this.edgeMaterial = null; // own clone, only created when this card gets a custom edge
+    this.sharedEdgeMaterial = resources.edgeMaterial;
     this.frontMaterial = createFaceMaterial(frontTexture, config);
     this.backMaterial = createFaceMaterial(backTexture, config);
     this.body = new THREE.Mesh(resources.bodyGeometry, resources.edgeMaterial);
@@ -74,6 +79,33 @@ export class Card {
     this.frontMaterial.roughness = this.backMaterial.roughness = v;
   }
 
+  // Swap the picture on one side ('front' | 'back'). null = back to the procedural art.
+  // Only changes the material's map: geometry, transforms and animation are untouched.
+  setFaceMap(side, texture) {
+    const material = side === 'front' ? this.frontMaterial : this.backMaterial;
+    material.map = texture ?? (side === 'front' ? this.proceduralFront : this.proceduralBack);
+    material.needsUpdate = true;
+  }
+
+  // Own edge look for this card. Any field left out stays as it is. Cards that never call this
+  // keep sharing the one edge material.
+  setEdge({ color, roughness, metalness } = {}) {
+    if (!this.edgeMaterial) {
+      this.edgeMaterial = this.sharedEdgeMaterial.clone();
+      this.body.material = this.edgeMaterial;
+    }
+    if (color !== undefined) this.edgeMaterial.color.set(color);
+    if (roughness !== undefined) this.edgeMaterial.roughness = roughness;
+    if (metalness !== undefined) this.edgeMaterial.metalness = metalness;
+  }
+
+  resetEdge() {
+    if (!this.edgeMaterial) return;
+    this.body.material = this.sharedEdgeMaterial;
+    this.edgeMaterial.dispose();
+    this.edgeMaterial = null;
+  }
+
   // Validated state change. Returns false (and warns) for an illegal transition.
   setState(next) {
     if (!canTransition(this.state, next)) {
@@ -105,5 +137,6 @@ export class Card {
     this.root.removeFromParent();
     this.frontMaterial.dispose(); // textures are shared and owned by AssetManager
     this.backMaterial.dispose();
+    this.edgeMaterial?.dispose();
   }
 }

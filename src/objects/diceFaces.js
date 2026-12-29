@@ -10,6 +10,24 @@ export const D6_FACES = [
   { value: 4, normal: [-1, 0, 0] },
 ];
 
+// Normals of the six geometry groups of BoxGeometry / RoundedBoxGeometry, in group order
+// (materialIndex 0..5). Checked against the real geometry by a test, because the value of a face
+// must always come from its normal, never from the material index.
+export const BOX_GROUP_NORMALS = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
+
+const sameNormal = (a, b) => a[0] === b[0] && a[1] === b[1] && a[2] === b[2];
+
+// Geometry group (material slot) that holds the given value, or -1 for an unknown value.
+export function groupIndexForValue(value) {
+  const face = D6_FACES.find((f) => f.value === value);
+  return face ? BOX_GROUP_NORMALS.findIndex((n) => sameNormal(n, face.normal)) : -1;
+}
+
+// Index in D6_FACES (also the pip group/material slot) for a value, or -1.
+export function faceIndexForValue(value) {
+  return D6_FACES.findIndex((f) => f.value === value);
+}
+
 // Pip positions on a face in units of the face's half-width, as [x, y] offsets.
 const L = 0.5;
 export const PIP_LAYOUTS = {

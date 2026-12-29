@@ -2,7 +2,10 @@ import './style.css';
 import { createRuntimeConfig } from './config/index.js';
 import { applyPreset, applyLook } from './config/presets.js';
 import { resetCategoryValues } from './config/resets.js';
-import { loadSavedConfig, createAutosave, saveConfig } from './config/persistence.js';
+import { loadSavedConfig, createAutosave, saveConfig, clearSavedConfig } from './config/persistence.js';
+import { AssetStore } from './assets/AssetStore.js';
+import { SkinManager } from './assets/SkinManager.js';
+import { buildAppearanceSave, applyAppearanceSave, loadAppearanceSave, clearSavedAppearance, createAppearanceAutosave } from './assets/appearancePersistence.js';
 import { createScene } from './core/Scene.js';
 import { Renderer } from './core/Renderer.js';
 import { GameCamera } from './core/Camera.js';
@@ -10,6 +13,7 @@ import { Lighting } from './core/Lighting.js';
 import { Engine } from './core/Engine.js';
 import { Table } from './objects/Table.js';
 import { DebugPanel } from './sandbox/DebugPanel.js';
+import { AssetPlayground } from './sandbox/AssetPlayground.js';
 import { SandboxController } from './sandbox/SandboxController.js';
 import { Tabletop } from './api/Tabletop.js';
 import { AudioManager } from './audio/AudioManager.js';
@@ -83,14 +87,34 @@ function deepAssign(target, source) {
 // raycasts (run by the controller's updatable) use the pose that will be rendered.
 engine.addUpdatable((delta) => gameCamera.update(delta));
 
-const controller = new SandboxController({ scene, engine, gameCamera, canvas, config, physics, audio });
+const controller = new SandboxController({ scene, engine, gameCamera, canvas, config, physics, audio, table });
 // Parallax reads the existing pointer/selection state instead of adding its own listeners.
 gameCamera.setParallaxSource(() => ({ pointer: controller.input.pointer, inspecting: !!controller.selection.inspected }));
-const tabletop = new Tabletop({ controller, engine });
+// Imported images (IndexedDB) + the saved choice of art (localStorage, refs only).
+const assetStore = new AssetStore();
+const autosaveAppearance = createAppearanceAutosave(() => buildAppearanceSave({
+  cards: controller.cardAppearance, dice: controller.diceAppearance, table: controller.tableAppearance,
+}));
+// "Reset all stored settings": defaults everywhere and nothing saved. Imported images are kept.
+function resetStoredSettings() {
+  restoreDefaults();
+  clearSavedConfig();
+  autosaveAppearance.cancel();
+  clearSavedAppearance();
+}
+const tabletop = new Tabletop({ controller, engine, assetStore, skins: new SkinManager(), onAppearanceChange: autosaveAppearance, resetSettings: resetStoredSettings });
+// Put the saved art back without blocking the first frame; saving is paused meanwhile so a
+// missing image does not overwrite the saved choice. The next change saves the real state.
+autosaveAppearance.pause();
+applyAppearanceSave(loadAppearanceSave(), tabletop)
+  .then((failed) => { if (failed) console.warn(`${failed} saved image(s) could not be restored; procedural art is shown instead.`); })
+  .catch((err) => console.warn('Saved appearance could not be restored:', err))
+  .finally(() => autosaveAppearance.resume());
 panel = new DebugPanel({ tabletop, config, camera: gameCamera, lighting, table, renderer, engine, controller, onReset: restoreDefaults, applyAll: applyAllConfig, onChange: autosave, audio });
 
+const playground = new AssetPlayground({ tabletop, controller, gui: panel.gui });
 engine.addUpdatable(() => panel.update());
 tabletop.initialize();
 
 // Handy for console inspection while developing.
-window.__sandbox = { config, engine, scene, renderer, gameCamera, lighting, table, controller, physics, tools, audio, tabletop };
+window.__sandbox = { config, engine, scene, renderer, gameCamera, lighting, table, controller, physics, tools, audio, tabletop, playground };

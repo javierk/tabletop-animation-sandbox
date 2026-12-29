@@ -8,6 +8,7 @@ export class Table {
     this.scene = scene;
     this.config = config;
     this.material = createTableMaterial(config);
+    this.overrides = {}; // appearance-only: { tint, roughness, metalness }, see TableAppearance
     this.mesh = new THREE.Mesh(this._createGeometry(), this.material);
     this.mesh.receiveShadow = true;
     this._place();
@@ -30,7 +31,7 @@ export class Table {
   }
 
   applyMaterialConfig() {
-    applyTableMaterialConfig(this.material, this.config);
+    applyTableMaterialConfig(this.material, this.config, this.overrides);
   }
 
   // Replace the material (e.g. a final texture set). The old one is disposed.
@@ -41,7 +42,11 @@ export class Table {
   }
 
   _disposeMaterial() {
-    for (const key of ['map', 'bumpMap', 'normalMap', 'roughnessMap']) this.material[key]?.dispose();
+    // Textures owned by AssetManager (userData.managed) may be shared: never dispose them here.
+    for (const key of ['map', 'bumpMap', 'normalMap', 'roughnessMap']) {
+      const tex = this.material[key];
+      if (tex && !tex.userData.managed) tex.dispose();
+    }
     this.material.dispose();
   }
 
