@@ -1,11 +1,12 @@
 import GUI from 'lil-gui';
+import { PresetsPanel } from './PresetsPanel.js';
 
 // Milestone 1 panel: only controls for systems that exist today
 // (camera, lighting, table material, renderer, performance).
 // Every control writes into the runtime config and then calls the
 // matching apply function, so the effect is immediately visible.
 export class DebugPanel {
-  constructor({ config, camera, lighting, table, renderer, engine, controller, onReset, onChange = () => {} }) {
+  constructor({ config, camera, lighting, table, renderer, engine, controller, onReset, applyAll, onChange = () => {} }) {
     this.gui = new GUI({ title: 'Sandbox' });
     // Keep panel interaction away from the tabletop.
     for (const type of ['pointerdown', 'pointerup', 'wheel', 'touchstart']) {
@@ -193,6 +194,7 @@ export class DebugPanel {
     this.engine = engine;
     this.renderer = renderer;
 
+    new PresetsPanel({ gui: this.gui, config, controller, applyAll });
     this.gui.add({ resetDefaults: onReset }, 'resetDefaults').name('Restore default settings');
 
     // Keep the panel short: only the card-related folders start open.

@@ -1,5 +1,7 @@
 import './style.css';
 import { createRuntimeConfig } from './config/index.js';
+import { applyPreset, applyLook } from './config/presets.js';
+import { resetCategoryValues } from './config/resets.js';
 import { loadSavedConfig, createAutosave, saveConfig } from './config/persistence.js';
 import { createScene } from './core/Scene.js';
 import { Renderer } from './core/Renderer.js';
@@ -37,12 +39,8 @@ window.addEventListener('resize', resize);
 resize();
 
 let panel;
-function restoreDefaults() {
-  const fresh = createRuntimeConfig();
-  // Copy into the existing objects: other modules hold references to them.
-  // debugUI (panel folder state) is a preference, not a setting: keep it.
-  for (const group of Object.keys(fresh)) if (group !== 'debugUI') deepAssign(config[group], fresh[group]);
-  gameCamera.setDevOrbit(false);
+// Push the current config values into every live system (after a restore, reset or preset).
+function applyAllConfig() {
   gameCamera.apply();
   lighting.apply();
   renderer.applyConfig();
@@ -50,9 +48,25 @@ function restoreDefaults() {
   table.applyMaterialConfig();
   physics.applyConfig();
   controller.applyAll();
-  panel.refresh();
-  saveConfig(config); // the saved copy now matches the defaults
+  panel?.refresh();
+  saveConfig(config);
 }
+
+function restoreDefaults() {
+  const fresh = createRuntimeConfig();
+  // Copy into the existing objects: other modules hold references to them.
+  // debugUI (panel folder state) is a preference, not a setting: keep it.
+  for (const group of Object.keys(fresh)) if (group !== 'debugUI') deepAssign(config[group], fresh[group]);
+  gameCamera.setDevOrbit(false);
+  applyAllConfig(); // the saved copy now matches the defaults
+}
+
+// Per-category reset and presets. A category only changes its own values.
+const tools = {
+  resetCategory(category) { resetCategoryValues(config, category); applyAllConfig(); },
+  applyPreset(category, name) { const ok = applyPreset(config, category, name); if (ok) applyAllConfig(); return ok; },
+  applyLook(name) { const ok = applyLook(config, name); if (ok) applyAllConfig(); return ok; },
+};
 
 function deepAssign(target, source) {
   for (const key of Object.keys(source)) {
@@ -62,11 +76,11 @@ function deepAssign(target, source) {
 }
 
 const controller = new SandboxController({ scene, engine, gameCamera, canvas, config, physics });
-panel = new DebugPanel({ config, camera: gameCamera, lighting, table, renderer, engine, controller, onReset: restoreDefaults, onChange: autosave });
+panel = new DebugPanel({ config, camera: gameCamera, lighting, table, renderer, engine, controller, onReset: restoreDefaults, applyAll: applyAllConfig, onChange: autosave });
 
 engine.addUpdatable(() => gameCamera.update());
 engine.addUpdatable(() => panel.update());
 engine.start();
 
 // Handy for console inspection while developing.
-window.__sandbox = { config, engine, scene, renderer, gameCamera, lighting, table, controller, physics };
+window.__sandbox = { config, engine, scene, renderer, gameCamera, lighting, table, controller, physics, tools };

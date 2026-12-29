@@ -282,6 +282,20 @@ export class SandboxController {
     for (const card of this.slotCards) if (card) card.interactable = true;
   }
 
+  // Cards back to the deck (idle, original order); dice and settings are kept.
+  resetCards() {
+    this.resetInteraction();
+    this.slotCards.fill(null);
+    this.discard.clear();
+    this.deck.resetAll();
+    this.deck.layout(true);
+  }
+
+  // Remove all dice and their physics bodies; cards are kept.
+  resetDice() {
+    this.clearDice();
+  }
+
   resetTable() {
     this.resetInteraction();
     this.slotCards.fill(null);

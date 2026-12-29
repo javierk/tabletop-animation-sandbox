@@ -108,12 +108,23 @@ export const cascadeShuffle = {
 
     // The held pose: the whole stack rotated by theta about the X axis around its centre
     // (far edge up, near edge down), moved up and a bit away from the camera.
+    // liftHeight is a fixed world distance: with big cards the tilted low edge (height/2 * sin
+    // below the centre) would dip into the table, so the lift grows to what the card size
+    // needs (plus half the stack height for the pile building up). Default-size cards keep
+    // the configured value.
+    const { thickness, height } = ctx.cardsConfig.card;
+    let lowest = 0; // lowest card centre in the tilted deck, relative to the lift height
     const held = new Map(oldOrder.map((c) => {
       const s = start.get(c);
       const oy = s.y - cy;
       const oz = s.z - cz;
-      return [c, { x: s.x, y: cfg.liftHeight + oy * cos - oz * sin, z: cz - cfg.holdBack + oy * sin + oz * cos }];
+      const rel = oy * cos - oz * sin;
+      lowest = Math.min(lowest, rel);
+      return [c, { x: s.x, y: rel, z: cz - cfg.holdBack + oy * sin + oz * cos }];
     }));
+    const dip = (height / 2) * Math.abs(sin) + (thickness / 2) * cos;
+    const lift = Math.max(cfg.liftHeight, baseY + 0.02 + dip + (n * sep) / 2 - lowest);
+    for (const pose of held.values()) pose.y += lift;
 
     // 1) Lift and tilt the whole deck.
     const h = { t: 0 };
@@ -280,13 +291,18 @@ export const riffleShuffle = {
   build(tl, ctx) {
     const { oldOrder, config: cfg, cardsConfig, rng, from, at = 0 } = ctx;
     const n = oldOrder.length;
-    const { thickness, tableClearance } = cardsConfig.card;
+    const { thickness, tableClearance, width, height } = cardsConfig.card;
     const sep = cardsConfig.deck.separation;
     const baseY = tableClearance + thickness / 2;
     const theta = cfg.tiltAngle * DEG;
     const sin = Math.sin(theta);
     const cos = Math.cos(theta);
     const phi = cfg.splitAngle * DEG;
+    // liftHeight and splitDistance are fixed world distances, so big cards would dip into the
+    // table (the tilt lowers a card's edge by height/2 * sin) and the two turned halves would
+    // cross each other. Grow both to what the card size needs; default-size cards keep the
+    // configured values.
+    const split = Math.max(cfg.splitDistance, 1.05 * ((width / 2) * Math.cos(phi) + (height / 2) * Math.sin(phi)));
 
     const start = new Map(oldOrder.map((c) => { const p = from(c); return [c, { x: p.x, y: p.y, z: p.z }]; }));
     const startYaw = new Map(oldOrder.map((c) => [c, alignAngle(c.root.rotation.y, c.home.yaw)]));
@@ -305,6 +321,7 @@ export const riffleShuffle = {
     // Held poses: each half is a rigid block, shifted sideways, raised, tilted and turned.
     const held = new Map();
     const heldYaw = new Map();
+    let lowest = 0; // lowest card centre inside a tilted half, relative to the lift height
     for (const [cards, dir] of [[left, -1], [right, 1]]) {
       let cy = 0; let cz = 0;
       for (const c of cards) { cy += start.get(c).y; cz += start.get(c).z; }
@@ -313,10 +330,17 @@ export const riffleShuffle = {
         const s = start.get(c);
         const oy = s.y - cy;
         const oz = s.z - cz;
-        held.set(c, { x: s.x + dir * cfg.splitDistance, y: cfg.liftHeight + oy * cos - oz * sin, z: cz + oy * sin + oz * cos });
+        const rel = oy * cos - oz * sin;
+        lowest = Math.min(lowest, rel);
+        held.set(c, { x: s.x + dir * split, y: rel, z: cz + oy * sin + oz * cos });
         heldYaw.set(c, startYaw.get(c) - dir * phi);
       }
     }
+    // The tilted edge dips height/2 * sin below a card's centre; leave room for the pile
+    // growing under the falling cards too (half the stack height).
+    const dip = (height / 2) * Math.abs(sin) + (thickness / 2) * cos;
+    const lift = Math.max(cfg.liftHeight, baseY + 0.02 + dip + (n * sep) / 2 - lowest);
+    for (const pose of held.values()) pose.y += lift;
 
     // Release order = pile order, bottom to top: a random interleave of the two halves.
     const merged = [];
