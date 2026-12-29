@@ -59,7 +59,7 @@ export class SandboxController {
     this.lastDiceResults = [];
 
     this.input = new InputManager(canvas);
-    this.raycast = new RaycastManager(gameCamera.camera, this.cards);
+    this.raycast = new RaycastManager(gameCamera.camera, this.cards, () => this.dice.map((d) => d.mesh));
     this.selection = new SelectionManager({
       input: this.input,
       raycast: this.raycast,

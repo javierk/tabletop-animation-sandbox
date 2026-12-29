@@ -15,5 +15,7 @@ export function createRuntimeConfig() {
     cards: structuredClone(cardDefaults),
     animation: structuredClone(animationDefaults),
     dice: structuredClone(diceDefaults),
+    // Panel state: folder path -> true when closed (filled in by DebugPanel).
+    debugUI: { closedFolders: {} },
   };
 }

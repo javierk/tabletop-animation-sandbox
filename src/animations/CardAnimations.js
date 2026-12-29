@@ -39,8 +39,12 @@ export class CardAnimations {
     const { duration, ease } = this.animation.hover;
     const h = this.cards.hover;
     const s = on ? h.scale : 1;
+    // A tilted card's lower edge dips by (half height * sin(tilt)); lift at least that
+    // much so tall cards never clip into the table.
+    const tiltDip = (this.cards.card.height / 2) * s * Math.sin(h.tilt * DEG) + 0.01;
+    const lift = Math.max(h.height, tiltDip);
     return this.manager.run(`${card.id}:hover`, (tl) => {
-      tl.to(card.root.position, { y: card.home.position.y + (on ? h.height : 0), duration, ease }, 0)
+      tl.to(card.root.position, { y: card.home.position.y + (on ? lift : 0), duration, ease }, 0)
         .to(card.tilt.rotation, { x: on ? h.tilt * DEG : 0, duration, ease }, 0)
         .to(card.root.scale, { x: s, y: s, z: s, duration, ease }, 0)
         .to(card, { highlight: on ? h.highlight : 0, duration, ease }, 0);

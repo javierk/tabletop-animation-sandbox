@@ -4,16 +4,21 @@ import * as THREE from 'three';
 // is not interactable (e.g. buried in the deck), nothing is picked, so the
 // pointer can never "reach through" to a card below.
 export class RaycastManager {
-  constructor(camera, cards) {
+  // getOccluders() returns objects (e.g. dice meshes) that block the pointer:
+  // a card behind one of them is not picked.
+  constructor(camera, cards, getOccluders = () => []) {
     this.camera = camera;
     this.raycaster = new THREE.Raycaster();
     this.bodies = cards.map((c) => c.body);
+    this.getOccluders = getOccluders;
   }
 
   pick(ndc) {
     this.raycaster.setFromCamera(ndc, this.camera);
     const hit = this.raycaster.intersectObjects(this.bodies, false)[0];
     const card = hit?.object.userData.card;
-    return card?.interactable ? card : null;
+    if (!card?.interactable) return null;
+    const blocker = this.raycaster.intersectObjects(this.getOccluders(), true)[0];
+    return blocker && blocker.distance < hit.distance ? null : card;
   }
 }

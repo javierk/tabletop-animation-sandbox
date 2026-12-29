@@ -5,7 +5,7 @@ import GUI from 'lil-gui';
 // Every control writes into the runtime config and then calls the
 // matching apply function, so the effect is immediately visible.
 export class DebugPanel {
-  constructor({ config, camera, lighting, table, renderer, engine, controller, onReset }) {
+  constructor({ config, camera, lighting, table, renderer, engine, controller, onReset, onChange = () => {} }) {
     this.gui = new GUI({ title: 'Sandbox' });
     // Keep panel interaction away from the tabletop.
     for (const type of ['pointerdown', 'pointerup', 'wheel', 'touchstart']) {
@@ -197,6 +197,24 @@ export class DebugPanel {
 
     // Keep the panel short: only the card-related folders start open.
     for (const folder of [cam, light, mat, perf, deck, discard, shuffle, anim]) folder.close();
+
+    // Remember open/closed folders (config.debugUI.closedFolders) and report
+    // every change so main.js can autosave. Folders are keyed by title path.
+    this.closedFolders = config.debugUI.closedFolders;
+    this.applyFolderStates();
+    this.gui.onOpenClose((changed) => {
+      this.closedFolders[folderPath(changed)] = changed._closed;
+      onChange();
+    });
+    this.gui.onChange(onChange);
+  }
+
+  // Apply saved folder states (only folders that have a saved entry change).
+  applyFolderStates() {
+    for (const folder of this.gui.foldersRecursive()) {
+      const closed = this.closedFolders[folderPath(folder)];
+      if (closed !== undefined) folder.open(!closed);
+    }
   }
 
   // Called from the engine loop; cheap (a few property writes).
@@ -225,6 +243,13 @@ export class DebugPanel {
   dispose() {
     this.gui.destroy();
   }
+}
+
+// "Shuffle settings/Riffle": titles from the top-level folder down.
+function folderPath(folder) {
+  const titles = [];
+  for (let f = folder; f.parent; f = f.parent) titles.unshift(f._title);
+  return titles.join('/');
 }
 
 // "3, 6 (cocked), 1" for the readout; '-' before the first finished roll.

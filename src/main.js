@@ -1,5 +1,6 @@
 import './style.css';
 import { createRuntimeConfig } from './config/index.js';
+import { loadSavedConfig, createAutosave, saveConfig } from './config/persistence.js';
 import { createScene } from './core/Scene.js';
 import { Renderer } from './core/Renderer.js';
 import { GameCamera } from './core/Camera.js';
@@ -13,6 +14,9 @@ import { PhysicsWorld } from './physics/PhysicsWorld.js';
 // Milestone 1 bootstrap. Later milestones route this through api/Tabletop.js.
 const canvas = document.getElementById('scene');
 const config = createRuntimeConfig();
+// Overlay the saved settings (if any) before any system reads the config.
+loadSavedConfig(config);
+const autosave = createAutosave(config);
 
 const scene = createScene(config.scene);
 const renderer = new Renderer(canvas, config.scene);
@@ -36,7 +40,8 @@ let panel;
 function restoreDefaults() {
   const fresh = createRuntimeConfig();
   // Copy into the existing objects: other modules hold references to them.
-  for (const group of Object.keys(fresh)) deepAssign(config[group], fresh[group]);
+  // debugUI (panel folder state) is a preference, not a setting: keep it.
+  for (const group of Object.keys(fresh)) if (group !== 'debugUI') deepAssign(config[group], fresh[group]);
   gameCamera.setDevOrbit(false);
   gameCamera.apply();
   lighting.apply();
@@ -46,6 +51,7 @@ function restoreDefaults() {
   physics.applyConfig();
   controller.applyAll();
   panel.refresh();
+  saveConfig(config); // the saved copy now matches the defaults
 }
 
 function deepAssign(target, source) {
@@ -56,7 +62,7 @@ function deepAssign(target, source) {
 }
 
 const controller = new SandboxController({ scene, engine, gameCamera, canvas, config, physics });
-panel = new DebugPanel({ config, camera: gameCamera, lighting, table, renderer, engine, controller, onReset: restoreDefaults });
+panel = new DebugPanel({ config, camera: gameCamera, lighting, table, renderer, engine, controller, onReset: restoreDefaults, onChange: autosave });
 
 engine.addUpdatable(() => gameCamera.update());
 engine.addUpdatable(() => panel.update());
