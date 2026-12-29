@@ -3,6 +3,7 @@ import { cameraDefaults } from './cameraConfig.js';
 import { lightingDefaults } from './lightingConfig.js';
 import { cardDefaults } from './cardConfig.js';
 import { animationDefaults } from './animationConfig.js';
+import { diceDefaults } from './diceConfig.js';
 
 // Defaults stay untouched; the runtime config is a deep copy that the
 // debug panel mutates. main.js restores defaults without a reload.
@@ -13,5 +14,6 @@ export function createRuntimeConfig() {
     lighting: structuredClone(lightingDefaults),
     cards: structuredClone(cardDefaults),
     animation: structuredClone(animationDefaults),
+    dice: structuredClone(diceDefaults),
   };
 }

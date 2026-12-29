@@ -14,12 +14,16 @@ import { RaycastManager } from '../interaction/RaycastManager.js';
 import { SelectionManager } from '../interaction/SelectionManager.js';
 import { InspectionControls } from '../interaction/InspectionControls.js';
 import { DEG } from '../utils/math.js';
+import { Dice, DiceResources } from '../objects/Dice.js';
+import { DiceAnimations } from '../animations/DiceAnimations.js';
 
 // Composes the card systems and exposes the actions the debug panel calls.
 // (Milestone 5 moves these behind the public Tabletop API.)
 export class SandboxController {
-  constructor({ scene, engine, gameCamera, canvas, config }) {
+  constructor({ scene, engine, gameCamera, canvas, config, physics }) {
     this.config = config;
+    this.scene = scene;
+    this.physics = physics;
     this.assets = new AssetManager();
     this.resources = new CardResources(config.cards.card);
     this.cards = createPlaceholderCards(this.assets, this.resources, config.cards.card);
@@ -48,6 +52,12 @@ export class SandboxController {
       cards: config.cards,
     });
 
+    // Dice live in their own Rapier world: they never touch card objects.
+    this.diceResources = new DiceResources(config.dice.die);
+    this.diceAnimations = new DiceAnimations({ engine, physics, config: config.dice });
+    this.dice = [];
+    this.lastDiceResults = [];
+
     this.input = new InputManager(canvas);
     this.raycast = new RaycastManager(gameCamera.camera, this.cards);
     this.selection = new SelectionManager({
@@ -67,6 +77,13 @@ export class SandboxController {
     this.applyAnimationSettings();
     this.rebuildCards();
     this.applyCardMaterial();
+    this.applyDice();
+  }
+
+  // Push dice config (size, friction, colors...) to existing dice. A bevel change would need new DiceResources.
+  applyDice() {
+    this.diceResources.applyConfig();
+    for (const die of this.dice) die.applyConfig();
   }
 
   applyAnimationSettings() {
@@ -216,9 +233,38 @@ export class SandboxController {
   flipSelected() { return this.selection.flipSelected(); }
   returnSelected() { return this.selection.returnSelected(); }
 
+  // Roll `count` dice. Existing dice are re-thrown (reroll) and dice are added or removed to match
+  // the count. Resolves with one result per die, or with cancelled results if interrupted.
+  async rollDice(count = 1) {
+    const wanted = Math.max(1, Math.min(this.config.dice.maxDice, Math.floor(count)));
+    while (this.dice.length > wanted) {
+      const die = this.dice.pop();
+      this.diceAnimations.cancel(die);
+      die.dispose();
+    }
+    while (this.dice.length < wanted) {
+      this.dice.push(new Dice({
+        scene: this.scene, physics: this.physics, resources: this.diceResources, config: this.config.dice.die,
+      }));
+    }
+    const results = await this.diceAnimations.rollMany(this.dice);
+    // A newer roll or a reset may have replaced these dice while we waited: keep only a finished roll.
+    if (!results.some((r) => r.cancelled)) this.lastDiceResults = results;
+    return results;
+  }
+
+  // Remove every die and its physics body.
+  clearDice() {
+    this.diceAnimations.cancelAll();
+    for (const die of this.dice) die.dispose();
+    this.dice.length = 0;
+    this.lastDiceResults = [];
+  }
+
   // Kill every animation and restore a clean, idle interaction state.
   resetInteraction() {
     this.animationManager.killAll();
+    this.diceAnimations.cancelAll(); // dice stop where they lie; nothing is removed
     this.selection.reset();
     for (const card of this.cards) {
       card.forceState(CardState.IDLE);
@@ -242,10 +288,13 @@ export class SandboxController {
     this.discard.clear();
     this.deck.resetAll();
     this.deck.layout(true);
+    this.clearDice();
   }
 
   dispose() {
     this.animationManager.killAll();
+    this.clearDice();
+    this.diceResources.dispose();
     this.controls.dispose();
     this.selection.dispose();
     this.input.dispose();

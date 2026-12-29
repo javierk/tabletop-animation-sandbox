@@ -11,8 +11,8 @@ npm run build    # production build into dist/
 npm run preview  # serve the production build
 ```
 
-## Status: Milestones 1 (Foundation), 2 (Cards) and 3 (Deck animations) done
-- Vite + Three.js + GSAP + lil-gui (Rapier and Howler installed, not used yet)
+## Status: Milestones 1 (Foundation), 2 (Cards), 3 (Deck animations) and 4 (Dice) done
+- Vite + Three.js + GSAP + lil-gui + Rapier (physics, used for dice from Milestone 4); Howler installed, not used yet
 - Single engine loop (fixed physics step accumulator, GSAP driven from the loop, pause on hidden tab)
 - Fixed seated camera (38 deg FOV, 55 deg pitch), optional dev OrbitControls (panel checkbox)
 - Warm key light + cool hemisphere + fill, configurable shadows and exposure
@@ -39,6 +39,16 @@ npm run preview  # serve the production build
 - All actions can be cancelled: "Finish animations now" completes each card where it was heading; "Reset table" puts everything back to the start
 - Panel: Actions, Card, Deck, Discard pile, Draw/deal, Shuffle, Animation, Camera, Lighting, Materials, Performance
 
+### Milestone 4 additions (dice)
+- Rapier physics world (WASM, fixed step) with a table slab and invisible walls; dice never touch cards. The far and side walls form a dice area inside what the camera sees (`dice.physics.areaFarZ` = -5.6, `areaHalfWidth` = 6.5), so dice never land off screen
+- D6 with a bevelled mesh, ivory body and dark pips; the collider matches the bevel
+- Throw: random release point on the player's side, random orientation and spin, impulse toward the far side
+- Result is read from the die's top face (local normals compared with world up, never Euler angles). Dice that come to rest leaning on something are reported as "cocked", not re-rolled
+- Roll 1, 2 or 5 dice from the panel (a roll with dice already on the table re-throws them); "Clear dice" removes meshes and bodies; "Reset table" also clears dice; "Finish animations now" freezes dice where they lie
+- Panel folder "Dice (D6)": roll and clear buttons, readouts (dice on table, last result, physics bodies), die size/mass/friction/restitution, throw force/height/spin, gravity
+- Size is applied when you release the slider or press Enter; the other die settings apply on release too
+- Not done: physics debug view (collider outlines), table friction/restitution in the panel, D4-D20, predetermined results. The throw feel is judged in a real browser only; headless tests check the mechanics, not the look
+
 ## Layout
 `src/core` engine/renderer/camera/lighting · `src/objects` table · `src/materials` · `src/config` defaults + runtime copy · `src/sandbox` debug panel. Units: 1 world unit = 10 cm, Y = 0 is the tabletop.
 
@@ -50,5 +60,5 @@ npm run preview  # serve the production build
 - Headless browser testing runs at about 11 fps, so screenshots are snapshots. Judge motion in a real browser.
 
 ## Not done yet
-Dice, audio, presets, keyboard shortcuts, saved settings, the `Tabletop` API, automated test runner in the project (tests were run from a scratchpad outside the project), and the `docs/` files (only `HANDOFF.md`).
+Audio, presets, keyboard shortcuts, saved settings, the `Tabletop` API, automated test runner in the project (tests were run from a scratchpad outside the project), and the `docs/` files (only `HANDOFF.md`).
 

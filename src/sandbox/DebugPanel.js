@@ -31,6 +31,35 @@ export class DebugPanel {
     actions.add({ run: () => controller.cancelAnimations() }, 'run').name('Finish animations now');
     actions.add({ run: () => controller.resetTable() }, 'run').name('Reset table');
 
+    // Dice (M4). Buttons call the controller; settings write into config.dice and apply on release.
+    const dice = config.dice;
+    this.controller = controller;
+    const diceFolder = this.gui.addFolder('Dice (D6)');
+    diceFolder.add({ run: () => controller.rollDice(1) }, 'run').name('Roll 1 die');
+    diceFolder.add({ run: () => controller.rollDice(2) }, 'run').name('Roll 2 dice');
+    diceFolder.add({ run: () => controller.rollDice(5) }, 'run').name('Roll 5 dice');
+    diceFolder.add({ run: () => controller.clearDice() }, 'run').name('Clear dice');
+    this.diceReadout = { onTable: 0, lastResult: '-', physicsBodies: 0 };
+    diceFolder.add(this.diceReadout, 'onTable').name('Dice on table').listen().disable();
+    diceFolder.add(this.diceReadout, 'lastResult').name('Last result').listen().disable();
+    diceFolder.add(this.diceReadout, 'physicsBodies').name('Physics bodies (incl. table)').listen().disable();
+    const applyDice = () => controller.applyDice();
+    const applyPhysics = () => controller.physics.applyConfig();
+
+    const die = diceFolder.addFolder('Die');
+    die.add(dice.die, 'size', 0.4, 1.2, 0.01).name('Size').onFinishChange(applyDice);
+    die.add(dice.die, 'mass', 0.2, 3, 0.1).name('Mass').onFinishChange(applyDice);
+    die.add(dice.die, 'friction', 0, 1, 0.01).name('Friction').onFinishChange(applyDice);
+    die.add(dice.die, 'restitution', 0, 1, 0.01).name('Restitution (bounce)').onFinishChange(applyDice);
+
+    const throwF = diceFolder.addFolder('Throw');
+    throwF.add(dice.throw, 'force', 5, 40, 0.5).name('Force');
+    throwF.add(dice.throw, 'height', 0.5, 5, 0.1).name('Height');
+    throwF.add(dice.throw, 'angularVelocity', 0, 60, 1).name('Spin (max rad/s per axis)');
+    diceFolder.add(dice.physics, 'gravity', -200, -20, 1).name('Gravity').onFinishChange(applyPhysics);
+    diceFolder.close();
+    this.diceFolder = diceFolder;
+
     const cardCfg = config.cards;
     const cards = this.gui.addFolder('Card settings');
     const rebuild = () => controller.rebuildCards();
@@ -178,6 +207,15 @@ export class DebugPanel {
     this.readout.frameMs = stats.frameMs.toFixed(2);
     this.readout.drawCalls = info.calls;
     this.readout.triangles = info.triangles;
+
+    const { controller, diceReadout: d } = this;
+    d.onTable = controller.dice.length;
+    d.physicsBodies = controller.physics.bodyCount;
+    // Only reformat when a new roll has finished (the results array is replaced, never edited).
+    if (controller.lastDiceResults !== this.shownResults) {
+      this.shownResults = controller.lastDiceResults;
+      d.lastResult = formatResults(this.shownResults);
+    }
   }
 
   refresh() {
@@ -187,4 +225,14 @@ export class DebugPanel {
   dispose() {
     this.gui.destroy();
   }
+}
+
+// "3, 6 (cocked), 1" for the readout; '-' before the first finished roll.
+function formatResults(results) {
+  if (!results || results.length === 0) return '-';
+  return results.map((r) => {
+    if (r.cancelled) return 'cancelled';
+    const flags = [r.cocked && 'cocked', r.timedOut && 'timed out'].filter(Boolean);
+    return flags.length ? `${r.value} (${flags.join(', ')})` : `${r.value}`;
+  }).join(', ');
 }
