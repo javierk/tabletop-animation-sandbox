@@ -63,7 +63,7 @@ Start here for the project: docs/PROJECT_CONTEXT.md. Motion: docs/ANIMATIONS.md.
 - Settings are split into categories (animation, camera, lighting, physics, geometry, material, audio, appearance [reserved for M6], debug UI) and saved in localStorage (versioned; missing keys fall back to defaults)
 - Panel folder "Presets & Resets": built-in presets (Realistic/Snappy/Cinematic animation, Dark Dungeon/Dark Minimalist look), your own saved presets, per-category resets, settings export/import as one JSON file
 - Panel built from registered sections (`DebugPanel.registerSection`, modules in `src/sandbox/sections/`): camera (incl. optional parallax), lighting, materials, audio, performance (FPS, frame time, draw calls, triangles, geometry/texture/body counts, pixel ratio)
-- Keyboard shortcuts: S shuffle, D draw, 4 deal, F flip, Esc put back, R reset table, X finish animations, Y replay last action, T hide panel, H help, P presets, O animation settings; ignored while typing
+- Keyboard shortcuts: S shuffle, D draw, 4 deal, Q discard selected card, 1/2/3/5 roll that many dice, F flip, Esc put back, R reset table, X finish animations, Y replay last action, T hide panel, H help, P presets, O animation settings; ignored while typing
 - Audio (Howler): silent, no files shipped; see docs/AUDIO.md
 - `src/api/Tabletop.js` (`window.__sandbox.tabletop`): public facade (shuffleDeck, drawCard, dealCards, pickCard, releaseCard, flipCard, moveCard, discardCard, returnCardToDeck, rollDice, reset, dispose, events, replayLast). The panel and shortcuts use it
 - Roadmap and M6 extension points: docs/ROADMAP.md

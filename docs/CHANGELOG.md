@@ -1,5 +1,9 @@
 # Changelog
 
+## Extra hotkeys (2026-12-29)
+- New shortcuts: Q discard selected card, 1/2/3/5 roll that many dice (same re-throw behaviour as the panel buttons).
+- Added to the in-app help list and README; new tests/shortcuts.test.mjs.
+
 ## Milestone 7 (validation and docs, done in code, 2026-12-29)
 - Final report: docs/FINAL_REPORT.md.
 - Node test suite (`npm test`, 44 tests) and browser stability script (`npm run test:browser`, 6 checks).
