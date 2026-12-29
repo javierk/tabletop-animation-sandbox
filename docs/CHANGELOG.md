@@ -1,5 +1,11 @@
 # Changelog
 
+## Milestone 7 (validation and docs, done in code, 2026-12-29)
+- Final report: docs/FINAL_REPORT.md.
+- Node test suite (`npm test`, 44 tests) and browser stability script (`npm run test:browser`, 6 checks).
+- Docs: new PROJECT_CONTEXT, ANIMATIONS, ART_DIRECTION; updated README, AGENTS, ARCHITECTURE, ROADMAP, CHANGELOG.
+- No gameplay or feature changes in this milestone so far.
+
 ## Milestone 6 (artwork, 2026-12-29)
 - Async texture pipeline with ref-counting and latest-request-wins (AssetManager).
 - Card art (front/back/edge/fit), dice face art with per-face symbol transform and inspector, table art; pixel/illustrated filtering.

@@ -8,4 +8,5 @@ Animation sandbox for a digital tabletop card game: no gameplay rules, ever. Rea
 - Never dispose a texture through anything but `AssetManager`; procedural art is the fallback.
 - Treat any console warning/error as a test failure. `npm run build` must pass.
 - Commit/push only when the user asks. Repo-local git author only.
-- Docs: `docs/ASSETS.md`, `SKINS.md`, `ARCHITECTURE.md`, `CONFIGURATION.md`, `ROADMAP.md`, `CHANGELOG.md`, `AUDIO.md`.
+- Tests: `npm test` (Node, must stay green); `npm run test:browser` with `npm run dev` running. Any console warning or error counts as a failure.
+- Docs: `docs/PROJECT_CONTEXT.md`, `ANIMATIONS.md`, `ART_DIRECTION.md`, `ASSETS.md`, `SKINS.md`, `ARCHITECTURE.md`, `CONFIGURATION.md`, `ROADMAP.md`, `CHANGELOG.md`, `AUDIO.md`. Update the relevant one when you change behaviour.

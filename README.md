@@ -9,9 +9,19 @@ npm install
 npm run dev      # development server
 npm run build    # production build into dist/
 npm run preview  # serve the production build
+
+npm test                  # Node unit tests (no browser needed)
+npm run test:browser      # browser stability checks; needs `npm run dev` running first
 ```
 
-## Status: Milestones 1 (Foundation), 2 (Cards), 3 (Deck animations) and 4 (Dice) done
+Browser tests use Microsoft Edge (set `EDGE_PATH` if it is installed elsewhere) and the dev server on `http://localhost:5173/` (or `SANDBOX_URL`).
+
+## Status
+Milestones 1 to 7 are done in code. Automated checks pass (44 Node tests, 6 browser checks, build). Motion, feel and artwork still need a human review in a real browser. See docs/FINAL_REPORT.md for what was tested and what was not. The M7 changes are not committed to git yet.
+
+Start here for the project: docs/PROJECT_CONTEXT.md. Motion: docs/ANIMATIONS.md. Look: docs/ART_DIRECTION.md.
+
+### Milestones 1 (Foundation), 2 (Cards), 3 (Deck animations) and 4 (Dice) done
 - Vite + Three.js + GSAP + lil-gui + Rapier (physics, used for dice from Milestone 4); Howler (audio, silent until sounds are added)
 - Single engine loop (fixed physics step accumulator, GSAP driven from the loop, pause on hidden tab)
 - Fixed seated camera (38 deg FOV, 55 deg pitch), optional dev OrbitControls (panel checkbox)
@@ -61,7 +71,12 @@ npm run preview  # serve the production build
 ## Asset Playground (Milestone 6, step 8)
 Click **Assets** (top left) to import PNG/WebP/JPEG files (drop or pick; stored only in this browser) and use them on cards, dice faces and the table, tune fit/filtering/transform, save skins, and reset. **Hide UI** (bottom left) or key **U** hides all panels. It only calls the `window.__sandbox.tabletop` API; appearance never changes geometry, animation or physics.
 
-Docs: docs/ASSETS.md (how to import art), SKINS.md, ARCHITECTURE.md, CONFIGURATION.md, ROADMAP.md, CHANGELOG.md; AGENTS.md for contributors. Static art goes in public/assets/ (see its README).
+Docs: docs/ASSETS.md (how to import art), SKINS.md, ART_DIRECTION.md, ARCHITECTURE.md, CONFIGURATION.md, ROADMAP.md, CHANGELOG.md; AGENTS.md for contributors. Static art goes in public/assets/ (see its README).
+
+## Milestone 7 (validation and docs; report: docs/FINAL_REPORT.md)
+- `npm test`: 44 Node tests (deck, card states, dice face mapping for all six orientations, config save/load/export/import, presets, resets, skins, pure transforms). All pass.
+- `npm run test:browser`: 6 checks (load, 10x reset, texture/geometry leak check, rapid interaction, resize, config changes mid-animation). Needs the dev server running.
+- New docs: PROJECT_CONTEXT.md, ANIMATIONS.md, ART_DIRECTION.md.
 
 ## Layout
 `src/core` engine/renderer/camera/lighting · `src/objects` table · `src/materials` · `src/config` defaults + runtime copy · `src/sandbox` debug panel. Units: 1 world unit = 10 cm, Y = 0 is the tabletop.
@@ -74,4 +89,4 @@ Docs: docs/ASSETS.md (how to import art), SKINS.md, ARCHITECTURE.md, CONFIGURATI
 - Headless browser testing runs at about 11 fps, so screenshots are snapshots. Judge motion in a real browser.
 
 ## Not done yet
-Composite cards and extra material maps (6.8/6.9), automated test runner in the project (tests were run from a scratchpad outside the project), physics debug view, per-collision dice sounds, the remaining docs/ files planned for M7. Motion and feel of M5 additions are untested in a real browser.
+Composite cards and extra material maps (6.8/6.9), physics debug view, per-collision dice sounds. Motion and feel of the M5 and M6 additions have not been judged in a real browser. The M7 final report (in progress) lists what is tested and what still needs a person.
