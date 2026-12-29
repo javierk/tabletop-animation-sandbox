@@ -150,7 +150,7 @@ export class SandboxController {
     }
   }
 
-  // Home transform of every pile card; only the top card can be hovered or inspected (and only when at rest).
+  // Home transform of every pile card; all can be hovered or inspected (only when at rest).
   // snap = true moves resting cards to their homes.
   _layoutSlayed(snap = false) {
     const zone = this.config.tabletop.zones.slayedMonsters;
@@ -162,7 +162,7 @@ export class SandboxController {
       card.home.position.set(x, tableClearance + thickness / 2 + i * separation, z);
       card.home.yaw = zone.rotation * DEG;
       const atRest = card.state === CardState.IDLE || card.state === CardState.HOVERED;
-      card.interactable = atRest && i === cards.length - 1;
+      card.interactable = atRest; // every pile card can be hovered / selected
       if (snap && atRest) card.snapToHome();
     });
   }
@@ -237,11 +237,17 @@ export class SandboxController {
     });
   }
 
-  _sendToDiscard(card) {
+  _sendToDiscard(card, delay = 0) {
+    // Rule: discarding the active weapon also discards every slayed monster (staggered, top card first).
+    const wasWeapon = this.weapon.get() === card.id;
+    const slayedToo = wasWeapon ? [...this.slayedCards].reverse() : [];
     this._detach(card);
     this.discard.add(card);
     this.discard.layout(false);
-    return this.deckAnimations.fly(card, { faceUp: true });
+    const flights = [this.deckAnimations.fly(card, { faceUp: true, delay })];
+    const { stagger } = this.config.animation.deal;
+    slayedToo.forEach((m, i) => flights.push(this._sendToDiscard(m, delay + (i + 1) * stagger)));
+    return flights[0].then((landed) => Promise.all(flights).then(() => landed));
   }
 
   cardById(id) { return this.cards.find((c) => c.id === id) ?? null; }
