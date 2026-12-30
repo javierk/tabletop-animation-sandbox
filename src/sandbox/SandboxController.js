@@ -189,10 +189,12 @@ export class SandboxController {
     this.discard.remove(card);
     const i = this.slotCards.indexOf(card);
     if (i !== -1) this.slotCards[i] = null;
-    if (this.weapon.get() === card.id) this.weapon.clear();
+    const leavesWeaponZone = this.weapon.get() === card.id;
+    if (leavesWeaponZone) this.weapon.clear();
     if (this.slayed.remove(card.id).ok) this._layoutSlayed(true);
     this.deck.layout(true);
     this.discard.layout(true);
+    if (leavesWeaponZone) this._discardAllSlayed();
   }
 
   _dealToSlot(slot, { faceUp = true, delay = 0 } = {}) {
@@ -238,16 +240,17 @@ export class SandboxController {
   }
 
   _sendToDiscard(card, delay = 0) {
-    // Rule: discarding the active weapon also discards every slayed monster (staggered, top card first).
-    const wasWeapon = this.weapon.get() === card.id;
-    const slayedToo = wasWeapon ? [...this.slayedCards].reverse() : [];
     this._detach(card);
     this.discard.add(card);
     this.discard.layout(false);
-    const flights = [this.deckAnimations.fly(card, { faceUp: true, delay })];
+    return this.deckAnimations.fly(card, { faceUp: true, delay });
+  }
+
+  // Rule: when a weapon leaves the ActiveWeapon zone, every card in the SlayedMonsters pile at that moment goes
+  // to the discard pile (top card first, staggered).
+  _discardAllSlayed() {
     const { stagger } = this.config.animation.deal;
-    slayedToo.forEach((m, i) => flights.push(this._sendToDiscard(m, delay + (i + 1) * stagger)));
-    return flights[0].then((landed) => Promise.all(flights).then(() => landed));
+    [...this.slayedCards].reverse().forEach((card, i) => this._sendToDiscard(card, i * stagger));
   }
 
   cardById(id) { return this.cards.find((c) => c.id === id) ?? null; }
@@ -273,7 +276,9 @@ export class SandboxController {
     this.weapon.set(card.id); // before the discard, so only one change event fires
     this._setWeaponPosition(card);
     card.interactable = false; // not clickable while in the air
+    // The weapon is already replaced here, so _detach() won't see the old one leave: apply the slayed rule by hand.
     const discarding = previous ? this._sendToDiscard(previous) : null;
+    if (previous) this._discardAllSlayed();
     const flight = this.deckAnimations.fly(card, {
       faceUp: true,
       delay: previous ? this.config.animation.deal.stagger : 0,

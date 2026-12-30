@@ -138,5 +138,5 @@ Done 2026-12-29 (not committed): `npm test` 72/72, `test:browser` 9/9.
 ## Step 8.1d (added by the user 2026-12-29): slayed hover + weapon discard rule
 Done 2026-12-29: `npm test` 72/72. Not checked by eye in the browser yet.
 - Every card in the SlayedMonsters pile can now be hovered/inspected (before: only the top card). Lower cards are reached through their visible strip.
-- Rule: when the active weapon card is discarded (Q, "Replace weapon", `clearActiveWeapon()`, or a new weapon replacing it), all slayed monsters are discarded too, top card first, staggered. Sending the weapon back to the deck does NOT trigger it. Code: `_sendToDiscard` in `SandboxController.js`.
+- Rule (fixed 2026-12-30, first version missed the "replace weapon" case): whenever a weapon card LEAVES the ActiveWeapon zone (replaced by another card, Q, `clearActiveWeapon()` to discard or deck, or moved into the slayed pile), all slayed monsters at that moment go to the discard pile, top card first, staggered. Code: `_detach` + `_discardAllSlayed` in `SandboxController.js`; `setActiveWeapon` calls the rule by hand because it swaps the weapon before discarding the old one. They land under the weapon card on the discard pile.
 - Not covered by an automated test (controller needs three.js).
