@@ -30,7 +30,7 @@ export class CardAnimations {
       position: new THREE.Vector3().copy(camera.position).addScaledVector(_dir, distance),
       yaw: Math.atan2(-_dir.x, -_dir.z),
       rotX: card.faceUp ? -pitch : Math.PI - pitch,
-      scale,
+      scale: scale * (card.inspectScale ?? 1), // relic tokens are small and enlarge more
     };
   }
 
@@ -41,7 +41,7 @@ export class CardAnimations {
     const s = on ? h.scale : 1;
     // A tilted card's lower edge dips by (half height * sin(tilt)); lift at least that
     // much so tall cards never clip into the table.
-    const tiltDip = (this.cards.card.height / 2) * s * Math.sin(h.tilt * DEG) + 0.01;
+    const tiltDip = (card.hoverHalfHeight ?? this.cards.card.height / 2) * s * Math.sin(h.tilt * DEG) + 0.01;
     const lift = Math.max(h.height, tiltDip);
     return this.manager.run(`${card.id}:hover`, (tl) => {
       tl.to(card.root.position, { y: card.home.position.y + (on ? lift : 0), duration, ease }, 0)
@@ -84,6 +84,7 @@ export class CardAnimations {
   // Flip around the card's horizontal axis, hopping up so it never cuts the table.
   // Works on the table (IDLE / HOVERED) and while inspecting.
   flip(card) {
+    if (card.flippable === false) return Promise.resolve(false); // relic tokens always stay face up
     const inspecting = card.state === CardState.INSPECTING;
     if (!inspecting && card.state !== CardState.IDLE && card.state !== CardState.HOVERED) {
       return Promise.resolve(false); // mid-animation: ignore instead of corrupting state

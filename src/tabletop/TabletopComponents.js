@@ -130,16 +130,23 @@ class RelicsApi {
 
   get() { return this.o.state.relics.snapshot(); }
 
+  // Refused adds log a warning; 'full' also plays the "board full" feedback (outside the queue, so it shows at once).
   add(relicId) {
     const r = this.o.state.relics.add(relicId);
-    if (!r.ok) return Promise.resolve(false);
+    if (!r.ok) {
+      console.warn(`[relics] add("${relicId}") refused: ${r.reason}`);
+      this.o._animate('relics', 'refused', { relicId, reason: r.reason });
+      return Promise.resolve(false);
+    }
     return this.o._play('relics', 'add', r, [['relic:added', { relicId, slot: r.slot }]]);
   }
 
+  // With config.relics.compactAfterRemoval the remaining tokens slide into the lowest free slots afterwards.
   remove(relicId) {
     const r = this.o.state.relics.remove(relicId);
     if (!r.ok) return Promise.resolve(false);
-    return this.o._play('relics', 'remove', r, [['relic:removed', { relicId, slot: r.slot }]]);
+    const moves = this.o.config.relics.compactAfterRemoval ? this.o.state.relics.compact() : [];
+    return this.o._play('relics', 'remove', { ...r, moves }, [['relic:removed', { relicId, slot: r.slot }]]);
   }
 
   clear() {

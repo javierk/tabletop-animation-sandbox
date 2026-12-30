@@ -4,6 +4,7 @@ import { ZONE_NAMES, ZONE_COLORS } from '../../tabletop/zones.js';
 import { ZoneOutlines } from '../../tabletop/ZoneOutlines.js';
 import { spaceAt, TRACK_SPACES } from '../../tabletop/state/hero.js';
 import { GEM_COLOR_PRESETS, GEM_QUALITIES } from '../../tabletop/gemModel.js';
+import { RELIC_DEFINITIONS, METAL_PRESETS } from '../../tabletop/relicDefinitions.js';
 
 // Debug folders for the M8 table components. They only call the public API (tabletop.life / hero / relics)
 // and edit config.tabletop.*; nothing here draws gems, tokens or the track yet (steps 8.2+).
@@ -189,15 +190,75 @@ export const relicsSection = {
       status.slots = r.slots.map((id) => id ?? '-').join(' ');
       status.selected = r.selected ?? 'none';
     });
-    const input = { relicId: 'relic-1' };
-    folder.add(input, 'relicId').name('Relic id');
+    const ids = RELIC_DEFINITIONS.map((d) => d.id);
+    const input = { relicId: ids[0] };
+    folder.add(input, 'relicId', ids).name('Relic');
     folder.add({ run: () => t.relics.add(input.relicId) }, 'run').name('Add');
     folder.add({ run: () => t.relics.remove(input.relicId) }, 'run').name('Remove');
-    folder.add({ run: () => t.relics.select(input.relicId) }, 'run').name('Select');
+    folder.add({ run: () => t.relics.select(input.relicId) }, 'run').name('Select (inspect)');
     folder.add({ run: () => t.relics.deselect() }, 'run').name('Deselect');
+    // The next definition not on the board yet; once all 9 are placed this tries a 10th, which is refused (board shakes).
+    folder.add({ run: () => {
+      const onBoard = t.relics.get().slots;
+      t.relics.add(ids.find((id) => !onBoard.includes(id)) ?? `extra-${Date.now() % 1000}`);
+    } }, 'run').name('Add next (10th = full test)');
+    folder.add({ run: () => {
+      const onBoard = t.relics.get().slots.filter(Boolean);
+      if (onBoard.length) t.relics.remove(onBoard[Math.floor(Math.random() * onBoard.length)]);
+    } }, 'run').name('Remove random');
     folder.add({ run: () => t.relics.clear() }, 'run').name('Clear all');
     folder.add(cfg, 'allowDuplicates').name('Allow duplicates (on reset)').onChange(onChange);
+    folder.add(cfg, 'compactAfterRemoval').name('Compact after removal').onChange(onChange);
     folder.add({ run: () => t.relics.reset() }, 'run').name('Reset relics');
+
+    // Look settings: the board view rebuilds itself when any of these change.
+    const mat = folder.addFolder('Token material');
+    mat.add(cfg, 'materialMode', ['perRelic', 'wood', 'metal']).name('Material (all)').onChange(onChange);
+    mat.add(cfg, 'metalPreset', Object.keys(METAL_PRESETS)).name('Default metal').onChange(onChange);
+    mat.addColor(cfg.wood, 'color').name('Wood colour').onChange(onChange);
+    mat.add(cfg.wood, 'roughness', 0.3, 1, 0.01).name('Wood roughness').onChange(onChange);
+    mat.add(cfg.wood, 'grime', 0, 1, 0.01).name('Wood grime').onChange(onChange);
+    mat.add(cfg.wood, 'wear', 0, 1, 0.01).name('Wood worn edges').onChange(onChange);
+    mat.add(cfg.metal, 'roughness', 0.05, 1, 0.01).name('Metal roughness').onChange(onChange);
+    mat.add(cfg.metal, 'patina', 0, 1, 0.01).name('Metal patina').onChange(onChange);
+    mat.add(cfg.metal, 'wear', 0, 1, 0.01).name('Metal worn high points').onChange(onChange);
+    mat.add(cfg.icon, 'depth', 0, 3, 0.05).name('Carving depth').onChange(onChange);
+    mat.add(cfg.icon, 'grime', 0, 1, 0.01).name('Carving grime').onChange(onChange);
+    mat.add(cfg.icon, 'wobble', 0, 1, 0.01).name('Imported icon wobble').onChange(onChange);
+    mat.close();
+
+    const tok = folder.addFolder('Token shape');
+    tok.add(cfg.token, 'diameter', 0.2, 0.45, 0.005).onChange(onChange);
+    tok.add(cfg.token, 'thickness', 0.02, 0.12, 0.002).onChange(onChange);
+    tok.add(cfg.token, 'bevel', 0, 0.03, 0.001).onChange(onChange);
+    tok.add(cfg.token, 'imperfection', -1, 1, 0.01).name('Imperfection (-1 = global)').onChange(onChange);
+    tok.add(cfg.token, 'chipCount', 0, 8, 1).name('Edge chips').onChange(onChange);
+    tok.add(cfg.token, 'chipSize', 0.02, 0.3, 0.01).name('Chip size').onChange(onChange);
+    tok.add(cfg, 'inspectScale', 1, 5, 0.1).name('Inspect enlargement').onChange(onChange);
+    tok.close();
+
+    const board = folder.addFolder('Board (position: Tabletop Layout > relicBoard)');
+    board.add(cfg.board, 'slotSpacing', 0.3, 0.6, 0.005).name('Slot spacing').onChange(onChange);
+    board.add(cfg.board, 'margin', 0.03, 0.3, 0.005).onChange(onChange);
+    board.add(cfg.board, 'height', 0.04, 0.2, 0.005).onChange(onChange);
+    board.add(cfg.board, 'hollowDepth', 0.005, 0.05, 0.001).name('Hollow depth').onChange(onChange);
+    board.add(cfg.board, 'hollowClearance', 0.005, 0.06, 0.001).name('Hollow clearance').onChange(onChange);
+    board.add(cfg.board, 'irregularity', 0, 1, 0.01).name('Hand-carved irregularity').onChange(onChange);
+    board.addColor(cfg.board, 'color').onChange(onChange);
+    board.add(cfg.board, 'roughness', 0.3, 1, 0.01).onChange(onChange);
+    board.add(cfg.board, 'grime', 0, 1, 0.01).name('Hollow grime').onChange(onChange);
+    board.close();
+
+    const motion = folder.addFolder('Token motion');
+    motion.add(cfg.motion, 'duration', 0.2, 2, 0.05).name('Arc duration (s)').onChange(onChange);
+    motion.add(cfg.motion, 'arcHeight', 0, 2, 0.05).name('Arc height').onChange(onChange);
+    motion.add(cfg.motion, 'settleDepth', 0, 0.04, 0.001).name('Settle dip').onChange(onChange);
+    motion.add(cfg.motion, 'settleDuration', 0.05, 0.5, 0.01).name('Settle time (s)').onChange(onChange);
+    motion.add(cfg.motion, 'removeLift', 0, 0.6, 0.01).name('Lift before leaving').onChange(onChange);
+    motion.add(cfg.motion, 'stagger', 0, 0.5, 0.01).name('Clear stagger (s)').onChange(onChange);
+    motion.add(cfg.motion, 'shakeAmount', 0, 0.1, 0.001).name('Full: shake amount').onChange(onChange);
+    motion.add(cfg.motion, 'shakeDuration', 0.1, 1, 0.01).name('Full: shake time (s)').onChange(onChange);
+    motion.close();
     return folder;
   },
 };

@@ -3,6 +3,7 @@
 // Images are imported into the browser's IndexedDB (no upload anywhere) and then picked from a library.
 
 import { cardIdFromFilename } from '../objects/pokerDeck.js';
+import { RELIC_DEFINITIONS, METAL_PRESETS } from '../tabletop/relicDefinitions.js';
 
 const MAX_SIDE = 8192; // refuse absurdly large images (GPU memory)
 const CARD_RATIO = 63 / 88;
@@ -54,7 +55,7 @@ export class AssetPlayground {
     this.tabs = {};
     const tabBar = el('div', { className: 'ap-tabs' });
     this.pages = {};
-    const defs = { Card: () => this._cardTab(), Dice: () => this._diceTab(), Table: () => this._tableTab(), General: () => this._generalTab() };
+    const defs = { Card: () => this._cardTab(), Dice: () => this._diceTab(), Table: () => this._tableTab(), Relics: () => this._relicTab(), General: () => this._generalTab() };
     for (const [name, make] of Object.entries(defs)) {
       this.pages[name] = make();
       this.pages[name].hidden = true;
@@ -328,6 +329,39 @@ export class AssetPlayground {
       await this.tabletop.restoreDiceAppearance();
       for (const [s, def] of sliders) s.reset(def);
       this.say('Dice are procedural again.');
+    } }));
+    return page;
+  }
+
+  // ---------- Relics tab (M8.4) ----------
+  _relicTab() {
+    const page = el('div', { className: 'ap-page' });
+    page.append(el('div', { className: 'ap-note', textContent: 'Icon: a black drawing on a transparent PNG. It is carved into the token (recess, grime, bump). Wobble strength: debug panel > Relic Tokens > Token material.' }));
+    const relic = el('select');
+    for (const d of RELIC_DEFINITIONS) relic.append(el('option', { value: d.id, textContent: d.name }));
+    page.append(el('div', { className: 'ap-row' }, el('label', { textContent: 'Relic' }), relic));
+    page.append(this._assetPicker('Icon', (ref) => this._report(this.tabletop.setRelicIcon(relic.value, ref), 'Relic icon applied.')));
+    page.append(el('button', { textContent: 'Use built-in icon', onclick: () => { this.tabletop.clearRelicIcon(relic.value); this.say('Built-in icon restored.'); } }));
+
+    const material = el('select');
+    for (const [v, t] of [['', 'as defined'], ['wood', 'old wood'], ['metal', 'old metal']]) material.append(el('option', { value: v, textContent: t }));
+    const preset = el('select');
+    for (const [v, t] of [['', 'default'], ...Object.keys(METAL_PRESETS).map((k) => [k, k])]) preset.append(el('option', { value: v, textContent: t }));
+    const showSaved = () => {
+      const look = this.tabletop.getRelicLook(relic.value);
+      material.value = look.material ?? '';
+      preset.value = look.metalPreset ?? '';
+    };
+    const applyMaterial = () => this.tabletop.setRelicMaterial(relic.value, { material: material.value || null, metalPreset: preset.value || null });
+    material.onchange = applyMaterial;
+    preset.onchange = applyMaterial;
+    relic.onchange = showSaved;
+    showSaved();
+    page.append(el('div', { className: 'ap-row' }, el('label', { textContent: 'Material' }), material));
+    page.append(el('div', { className: 'ap-row' }, el('label', { textContent: 'Metal' }), preset));
+    page.append(el('button', { textContent: 'Add to board', onclick: async () => {
+      const ok = await this.tabletop.relics.add(relic.value);
+      this.say(ok ? 'Relic added.' : 'Not added (already on the board, or the board is full).', !ok);
     } }));
     return page;
   }

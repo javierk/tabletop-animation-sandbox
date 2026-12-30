@@ -11,11 +11,13 @@ export class RaycastManager {
     this.raycaster = new THREE.Raycaster();
     this.bodies = cards.map((c) => c.body);
     this.getOccluders = getOccluders;
+    // Other card-like objects (relic tokens, M8) whose meshes carry userData.card; set by their owner.
+    this.getExtraTargets = () => [];
   }
 
   pick(ndc) {
     this.raycaster.setFromCamera(ndc, this.camera);
-    const hit = this.raycaster.intersectObjects(this.bodies, false)[0];
+    const hit = this.raycaster.intersectObjects([...this.bodies, ...this.getExtraTargets()], false)[0];
     const card = hit?.object.userData.card;
     if (!card?.interactable) return null;
     const blocker = this.raycaster.intersectObjects(this.getOccluders(), true)[0];

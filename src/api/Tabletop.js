@@ -4,6 +4,8 @@ import { buildAppearanceSave, applyAppearanceSave } from '../assets/appearancePe
 import { SKIN_CATEGORIES, pickCategories, refsInSkin } from '../assets/SkinManager.js';
 import { TabletopComponents } from '../tabletop/TabletopComponents.js';
 
+const RELIC_LOOKS_KEY = 'tabletop-sandbox.relicLooks';
+
 // Public facade over the sandbox. The debug panel and shortcuts call ONLY this, so anything the
 // panel can do, outside code can do too. It adds no behaviour of its own except: argument
 // checking, events, and remembering the last action for replay.
@@ -124,6 +126,62 @@ export class Tabletop extends Emitter {
   }
 
   _card(id) { return id == null ? null : this.controller.cardById(id); }
+
+  // ---- Relic token looks (M8.4). The view is attached by main.js once it exists. ----
+  // Saved in localStorage as refs only ({ relicId: { icon: 'asset:<id>', material, metalPreset } }); the images
+  // themselves stay in IndexedDB like every other imported asset.
+  attachRelicBoard(board) { this.relicBoard = board; }
+
+  _relicLooks() {
+    try { return JSON.parse(localStorage.getItem(RELIC_LOOKS_KEY)) ?? {}; } catch { return {}; }
+  }
+
+  _saveRelicLook(relicId, change) {
+    const all = this._relicLooks();
+    const next = { ...(all[relicId] ?? {}), ...change };
+    for (const k of Object.keys(next)) if (!next[k]) delete next[k];
+    if (Object.keys(next).length) all[relicId] = next; else delete all[relicId];
+    try { localStorage.setItem(RELIC_LOOKS_KEY, JSON.stringify(all)); } catch { /* storage full or blocked: the look still applies */ }
+  }
+
+  // Carved icon from an imported image (black on transparent). Resolves true when applied.
+  async setRelicIcon(relicId, source, { save = true } = {}) {
+    if (!this.relicBoard || !relicId) return false;
+    const file = await this._src(source);
+    if (!file) return false;
+    let image;
+    try { image = await createImageBitmap(file); } catch { return false; }
+    this.relicBoard.setCustomIcon(relicId, image, source);
+    if (save) this._saveRelicLook(relicId, { icon: typeof source === 'string' ? source : null });
+    return true;
+  }
+
+  // Back to the built-in placeholder icon.
+  clearRelicIcon(relicId) {
+    this.relicBoard?.clearCustomIcon(relicId);
+    this._saveRelicLook(relicId, { icon: null });
+    return true;
+  }
+
+  // Per-relic material: { material: 'wood' | 'metal' | null (definition), metalPreset: 'bronze' | 'brass' | 'iron' | null }.
+  setRelicMaterial(relicId, { material = null, metalPreset = null } = {}) {
+    if (!this.relicBoard || !relicId) return false;
+    this.relicBoard.setOverride(relicId, { material, metalPreset });
+    this._saveRelicLook(relicId, { material, metalPreset });
+    return true;
+  }
+
+  getRelicLook(relicId) { return this._relicLooks()[relicId] ?? {}; }
+
+  // Re-applies the saved looks after a reload. Resolves the number of icons that could not be restored.
+  async restoreRelicLooks() {
+    let failed = 0;
+    for (const [relicId, look] of Object.entries(this._relicLooks())) {
+      if (look.material || look.metalPreset) this.relicBoard?.setOverride(relicId, look);
+      if (look.icon && !(await this.setRelicIcon(relicId, look.icon, { save: false }))) failed += 1;
+    }
+    return failed;
+  }
 
   shuffleDeck(opts = {}) { return this._run('shuffleDeck', [opts], () => this.controller.shuffleDeck(opts), 'shuffle'); }
 
@@ -368,7 +426,8 @@ export class Tabletop extends Emitter {
     if (!this.assetStore) return [];
     const c = this.controller;
     const current = buildAppearanceSave({ cards: c.cardAppearance, dice: c.diceAppearance, table: c.tableAppearance });
-    const refs = new Set([...refsInSkin(current), ...(this.skins?.usedRefs() ?? [])]);
+    const relicIcons = Object.values(this._relicLooks()).map((l) => l.icon).filter(Boolean);
+    const refs = new Set([...refsInSkin(current), ...(this.skins?.usedRefs() ?? []), ...relicIcons]);
     const ids = [...refs].filter(isAssetRef).map(assetIdOf);
     return this.assetStore.removeUnused(ids);
   }

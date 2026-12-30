@@ -43,6 +43,20 @@ export class RelicsState {
     return removed;
   }
 
+  // Move every token into the lowest free slots, keeping their order. -> moves [{ relicId, from, to }]
+  compact() {
+    const ids = this.slots.filter((id) => id !== null);
+    const moves = [];
+    let to = 0;
+    this.slots.forEach((id, from) => {
+      if (id === null) return;
+      if (from !== to) moves.push({ relicId: id, from, to });
+      to += 1;
+    });
+    this.slots = [...ids, ...Array(RELIC_SLOTS - ids.length).fill(null)];
+    return moves;
+  }
+
   select(relicId) {
     if (!this.has(relicId) || relicId === null) return { ok: false, reason: 'missing' };
     const previous = this.selected;

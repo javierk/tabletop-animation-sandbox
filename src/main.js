@@ -22,6 +22,7 @@ import { Ashtray } from './objects/Ashtray.js';
 import { LifeGems } from './objects/LifeGems.js';
 import { LifeCounterLabel } from './tabletop/LifeCounterLabel.js';
 import { PhysicsWorld } from './physics/PhysicsWorld.js';
+import { RelicBoard } from './objects/RelicBoard.js';
 
 // Milestone 1 bootstrap. Later milestones route this through api/Tabletop.js.
 const canvas = document.getElementById('scene');
@@ -122,7 +123,17 @@ applyAppearanceSave(loadAppearanceSave(), tabletop)
 const ashtray = new Ashtray({ scene, physics, config: config.gems.ashtray, zone: config.tabletop.zones.lifeTray, envMap: gems.environment });
 const lifeGems = new LifeGems({ scene, engine, physics, animationManager: controller.animationManager, gemSet: gems, ashtray, config: config.gems });
 const lifeLabel = new LifeCounterLabel({ camera: gameCamera.camera, canvas, ashtray, config: config.gems.counter });
-tabletop.components.setAnimator((element, kind, payload) => (element === 'life' ? lifeGems.animate(kind, payload) : Promise.resolve(true)));
+// Relic board (M8.4): 3x3 carved board; tokens are hovered / inspected through the card selection system.
+const relicBoard = new RelicBoard({
+  scene, animationManager: controller.animationManager, selection: controller.selection, raycast: controller.raycast, audio,
+  config: config.tabletop.relics, zones: config.tabletop.zones, imperfection: config.tabletop.imperfection, envMap: gems.environment, relicsApi: tabletop.relics,
+});
+controller.interactionHooks.push(() => relicBoard.settle());
+engine.addUpdatable(() => relicBoard.update());
+tabletop.attachRelicBoard(relicBoard);
+tabletop.restoreRelicLooks().then((failed) => { if (failed) console.warn(`${failed} saved relic icon(s) could not be restored; the built-in icon is shown instead.`); });
+const animators = { life: (kind, payload) => lifeGems.animate(kind, payload), relics: (kind, payload) => relicBoard.animate(kind, payload) };
+tabletop.components.setAnimator((element, kind, payload) => animators[element]?.(kind, payload) ?? Promise.resolve(true));
 lifeLabel.setValue(tabletop.life.get());
 tabletop.on('life:changed', () => lifeLabel.setValue(tabletop.life.get())); // after the animation has played
 engine.addUpdatable(() => lifeLabel.update());
@@ -135,4 +146,4 @@ tabletop.initialize();
 
 
 // Handy for console inspection while developing.
-window.__sandbox = { config, engine, scene, renderer, gameCamera, lighting, table, controller, physics, tools, audio, tabletop, playground, gems, ashtray, lifeGems };
+window.__sandbox = { config, engine, scene, renderer, gameCamera, lighting, table, controller, physics, tools, audio, tabletop, playground, gems, ashtray, lifeGems, relicBoard };
