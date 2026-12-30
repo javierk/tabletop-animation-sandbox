@@ -1,4 +1,32 @@
-# Handoff: Milestones 1-7 done in code (M7 Step 4 final report written: docs/FINAL_REPORT.md). User's manual review COMPLETED 2026-12-29. Milestone 8 (spec in docs/MILESTONE_8.md): Step 8.0 plan written in docs/MILESTONE_8_PLAN.md (2026-12-29), user ANSWERED section 6 (see "Answers" at its end: shrink dice area + die size 0.4, track horizontal-top at spec size, no caption, 30/60 fps, no duplicates). M8 progress: 8.1, 8.1b, 8.1c, 8.1d, 8.2 done; 8.3 REDESIGNED by the user (physics gems in a wooden ashtray + "8 / 20" text) and done 2026-12-30, committed and pushed as 9dd009c (see docs/MILESTONE_8_PLAN.md). 8.4 (relic board + tokens) done 2026-12-30 in one pass, committed and pushed as 42c6191 (see "Step 8.4" in docs/MILESTONE_8_PLAN.md); next is 8.5, which was PLANNED 2026-12-30 and split into 8.5a room track, 8.5b hero miniatures + movement, 8.5c optional extras (details: "Step 8.5 plan" and "Step 8.5a status" at the end of docs/MILESTONE_8_PLAN.md). 8.5a (room track) and 8.5b (hero miniatures + movement) DONE 2026-12-30, both NOT committed (see "Step 8.5a status" and "Step 8.5b status"); next is 8.5c (optional extras, skippable) or the next M8 step. Model advice given: Opus for 8.0 and 8.3, Sonnet for the rest.
+# Handoff: Milestones 1-7 done in code (M7 Step 4 final report written: docs/FINAL_REPORT.md). User's manual review COMPLETED 2026-12-29. Milestone 8 (spec in docs/MILESTONE_8.md): Step 8.0 plan written in docs/MILESTONE_8_PLAN.md (2026-12-29), user ANSWERED section 6 (see "Answers" at its end: shrink dice area + die size 0.4, track horizontal-top at spec size, no caption, 30/60 fps, no duplicates). M8 progress: 8.1, 8.1b, 8.1c, 8.1d, 8.2 done; 8.3 REDESIGNED by the user (physics gems in a wooden ashtray + "8 / 20" text) and done 2026-12-30, committed and pushed as 9dd009c (see docs/MILESTONE_8_PLAN.md). 8.4 (relic board + tokens) done 2026-12-30 in one pass, committed and pushed as 42c6191 (see "Step 8.4" in docs/MILESTONE_8_PLAN.md); next is 8.5, which was PLANNED 2026-12-30 and split into 8.5a room track, 8.5b hero miniatures + movement, 8.5c optional extras (details: "Step 8.5 plan" and "Step 8.5a status" at the end of docs/MILESTONE_8_PLAN.md). 8.5a (room track) and 8.5b (hero miniatures + movement) DONE 2026-12-30, both committed and pushed as 0ed7126 (see "Step 8.5a status" and "Step 8.5b status"); next is 8.5c (optional extras, skippable) or the next M8 step. Model advice given: Opus for 8.0 and 8.3, Sonnet for the rest.
+
+## Open items (updated 2026-12-30, after push 0ed7126)
+Everything below is still open. Details for each item: the "Known / not done" lines of each step in `docs/MILESTONE_8_PLAN.md`.
+
+**Housekeeping**
+- This doc and `docs/MILESTONE_8_PLAN.md` have small edits (commit hash notes, this section) that are NOT committed yet.
+
+**Remaining M8 steps** (spec in `docs/MILESTONE_8.md`)
+- **8.5c optional extras** (low-medium, skippable): plaque artwork replaceable via the Asset Playground, .glb/.gltf hero import (GLTFLoader + DRACOLoader), optional kinematic hero collider for dice (off by default).
+- **8.6** customization and presets (incl. a "Gem Style" preset category; `gems`, `tabletop.track` and `tabletop.hero` are not in the user-preset list yet).
+- **8.7** audio, layout and game feel (no real sounds yet for tokens / hero landing).
+- **8.8** validation, performance and documentation.
+
+**Tests**
+- `npm run test:browser` check 5 (config changes mid-animation) is flaky and NOT investigated. Before 8.5 it failed now and then with "shuffle still running" after 45 s (run: 8/9). On 2026-12-30 after 8.5b it failed differently: a page call timed out (`Runtime.callFunctionOn timed out`, protocolTimeout), which stopped the script, so checks 7-9 did not run. Check 5 does not touch the hero or track. Suspected: very slow software-rendered frames. Not proven.
+- `tests/lifeGems.test.mjs` tunnelling test fails now and then in a full `npm test` run and passes alone (random drops).
+
+**Not judged by the user yet (look / feel)**
+- Hero miniatures (8.5b): small from the seated camera; telling the 4 heroes apart at a glance is not proven. The brute reads as stacked discs + axe. Heroes face along the track, so they are seen side-on (shield / sword partly hidden). Defaults were raised to height 0.36 and lighter wood (#d4a872) after headless screenshots.
+- Room track (8.5a): readability of numbers 1-15, campfires and start ring in both layouts (spec acceptance: readable from the default seated camera). The campfire carving looks a bit like a small figure. The vertical-side defaults (`verticalX`, `verticalStartZ`) were set by eye; the right side under the lil-gui panel was not checked.
+- Relic board + tokens (8.4), gems + ashtray (8.2/8.3) and the square-gem / metal-ashtray experiment: look and feel never judged by eye.
+
+**Known gaps kept on purpose or postponed**
+- No name caption on inspect for relics and heroes (user decision in section 6 of the plan; the spec asks for it).
+- Hero wood has grain only as bump (no grain colour); token sides use planar UVs (grain streaks on the edge); the brushed-metal ashtray texture is not modelled.
+- SVG relic icons are not accepted; "Reset all stored settings" does not clear the relic looks key.
+- The relic board and the slayed pile can sit under the lil-gui panel in narrow windows (hide the panel with T or move the zone).
+- Changing the ashtray style re-drops the gems; the counter text can update before they have all landed.
 
 Read this first, then `README.md`. Milestones 1 (foundation), 2 (cards) and 3 (deck animations) are done and pushed to GitHub. Milestone 4 (dice) is done in code and browser-tested, but not committed or pushed (the user has not asked for that yet). Next: Milestone 5 (animation laboratory).
 
