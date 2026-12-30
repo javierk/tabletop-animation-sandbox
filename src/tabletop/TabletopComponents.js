@@ -31,6 +31,9 @@ export class TabletopComponents {
     this.relics = new RelicsApi(this);
   }
 
+  // Plug in the views (main.js): fn(element, kind, payload) -> Promise. Elements without a view stay instant.
+  setAnimator(fn) { this._animate = fn; }
+
   // Runs one change: queue the animation, then emit the events (unless cancelled meanwhile).
   _play(element, kind, payload, events) {
     const queue = this._queues[element];
@@ -47,9 +50,9 @@ export class TabletopComponents {
   // Events for the instant change are emitted so listeners stay in sync.
   resetLife() {
     this._queues.life.cancel();
-    const from = this.state.life.current;
+    const from = this.state.life.current, fromMax = this.state.life.max;
     this.state.life.reset(this.config.life);
-    if (from !== this.state.life.current) this._emit('life:changed', { from, to: this.state.life.current, max: this.state.life.max });
+    if (from !== this.state.life.current || fromMax !== this.state.life.max) this._emit('life:changed', { from, to: this.state.life.current, max: this.state.life.max });
     this._animate('life', 'reset', this.state.life.snapshot());
   }
 

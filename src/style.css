@@ -105,3 +105,17 @@ html, body {
 .ap-note { opacity: 0.7; }
 .ap-status { margin-top: 8px; white-space: pre-line; color: #b8d9a0; }
 .ap-status.error { color: #f0a090; }
+
+/* M8 life counter: plain text under the ashtray, never blocks the scene. */
+.life-counter {
+  position: fixed;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+  font: 600 18px/1 Georgia, 'Times New Roman', serif;
+  color: #f1dfc0;
+  text-shadow: 0 1px 3px #000, 0 0 6px #000;
+  letter-spacing: 0.05em;
+  white-space: nowrap;
+  user-select: none;
+}

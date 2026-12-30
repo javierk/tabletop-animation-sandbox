@@ -100,7 +100,7 @@ async function assertQuiet(label, base) {
   const ok = await settle();
   const s = await snapshot();
   const errs = [];
-  if (!ok) errs.push('animations did not finish');
+  if (!ok) errs.push(`animations did not finish (${await page.evaluate(() => [...window.__sandbox.controller.animationManager.active.keys()].join(', '))})`);
   if (!s.deckValid) errs.push('deck invalid');
   if (s.deckCards !== s.totalCards) errs.push(`deck has ${s.deckCards}/${s.totalCards} cards`);
   if (s.animations !== 0 || s.tweens !== 0) errs.push(`orphans: animations ${s.animations}, tweens ${s.tweens}`);
@@ -193,7 +193,8 @@ try {
   await page.evaluate(() => { window.__sandbox.tabletop.shuffleDeck().catch(() => {}); });
   for (const [w, h] of sizes) {
     await page.setViewport({ width: w, height: h });
-    await new Promise((r) => setTimeout(r, 400));
+    // Wait for the resize to reach the camera (slow frames under software rendering), up to 3 s.
+    await page.waitForFunction((a) => Math.abs(window.__sandbox.gameCamera.camera.aspect - a) < 0.02, { timeout: 3000 }, w / h).catch(() => {});
     const m = await page.evaluate(() => {
       const S = window.__sandbox;
       const cv = document.querySelector('canvas');
@@ -411,7 +412,7 @@ try {
   if (!pile.faceUp || !pile.inZone) errs9.push('cards must be face up and inside the zone');
   if (!(pile.xs[0] < pile.xs[1] && pile.xs[1] < pile.xs[2])) errs9.push(`each card must be shifted right: ${pile.xs}`);
   if (!(pile.ys[0] < pile.ys[1] && pile.ys[1] < pile.ys[2])) errs9.push('each card must be on top of the previous one');
-  if (pile.interactable.join() !== 'false,false,true') errs9.push(`only the top card may be interactable: ${pile.interactable}`);
+  if (pile.interactable.join() !== 'true,true,true') errs9.push(`every slayed card must be interactable (8.1d): ${pile.interactable}`);
   // A slayed card cannot be slayed again (button hidden for the top card of the pile).
   await page.evaluate((id) => window.__sandbox.tabletop.pickCard(id), dealt[2]);
   if (await clickButton('Slay')) errs9.push('Slay must be hidden for a card already in the pile');

@@ -17,6 +17,10 @@ import { AssetPlayground } from './sandbox/AssetPlayground.js';
 import { SandboxController } from './sandbox/SandboxController.js';
 import { Tabletop } from './api/Tabletop.js';
 import { AudioManager } from './audio/AudioManager.js';
+import { GemSet } from './objects/GemSet.js';
+import { Ashtray } from './objects/Ashtray.js';
+import { LifeGems } from './objects/LifeGems.js';
+import { LifeCounterLabel } from './tabletop/LifeCounterLabel.js';
 import { PhysicsWorld } from './physics/PhysicsWorld.js';
 
 // Milestone 1 bootstrap. Later milestones route this through api/Tabletop.js.
@@ -45,6 +49,7 @@ function resize() {
 window.addEventListener('resize', resize);
 resize();
 
+const gems = new GemSet({ scene, renderer, config: config.gems, capacity: config.tabletop.life.maxLimit });
 let panel;
 // Push the current config values into every live system (after a restore, reset or preset).
 function applyAllConfig() {
@@ -56,6 +61,9 @@ function applyAllConfig() {
   physics.applyConfig();
   audio.applyConfig();
   controller.applyAll();
+  gems.applyConfig();
+  ashtray.applyMaterial(); // shape changes are picked up by lifeGems on the next frame
+  lifeGems.rebuildColliders();
   panel?.refresh();
   saveConfig(config);
 }
@@ -110,11 +118,21 @@ applyAppearanceSave(loadAppearanceSave(), tabletop)
   .then((failed) => { if (failed) console.warn(`${failed} saved image(s) could not be restored; procedural art is shown instead.`); })
   .catch((err) => console.warn('Saved appearance could not be restored:', err))
   .finally(() => autosaveAppearance.resume());
-panel = new DebugPanel({ tabletop, config, camera: gameCamera, lighting, table, renderer, engine, controller, onReset: restoreDefaults, applyAll: applyAllConfig, onChange: autosave, audio });
+// Life gems (M8): loose physics gems in a wooden ashtray at the lifeTray zone, plus a "current / max" label.
+const ashtray = new Ashtray({ scene, physics, config: config.gems.ashtray, zone: config.tabletop.zones.lifeTray });
+const lifeGems = new LifeGems({ scene, engine, physics, animationManager: controller.animationManager, gemSet: gems, ashtray, config: config.gems });
+const lifeLabel = new LifeCounterLabel({ camera: gameCamera.camera, canvas, ashtray, config: config.gems.counter });
+tabletop.components.setAnimator((element, kind, payload) => (element === 'life' ? lifeGems.animate(kind, payload) : Promise.resolve(true)));
+lifeLabel.setValue(tabletop.life.get());
+tabletop.on('life:changed', () => lifeLabel.setValue(tabletop.life.get())); // after the animation has played
+engine.addUpdatable(() => lifeLabel.update());
+lifeGems.drop(tabletop.life.get().current); // the starting gems fall in visibly
+panel = new DebugPanel({ tabletop, config, camera: gameCamera, lighting, table, renderer, engine, controller, onReset: restoreDefaults, applyAll: applyAllConfig, onChange: autosave, audio, gems, ashtray, lifeGems });
 
 const playground = new AssetPlayground({ tabletop, controller, gui: panel.gui });
 engine.addUpdatable(() => panel.update());
 tabletop.initialize();
 
+
 // Handy for console inspection while developing.
-window.__sandbox = { config, engine, scene, renderer, gameCamera, lighting, table, controller, physics, tools, audio, tabletop, playground };
+window.__sandbox = { config, engine, scene, renderer, gameCamera, lighting, table, controller, physics, tools, audio, tabletop, playground, gems, ashtray, lifeGems };

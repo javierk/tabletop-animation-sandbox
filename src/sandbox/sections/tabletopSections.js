@@ -1,7 +1,9 @@
 import { createRuntimeConfig } from '../../config/index.js';
+import { resetCategoryValues } from '../../config/resets.js';
 import { ZONE_NAMES, ZONE_COLORS } from '../../tabletop/zones.js';
 import { ZoneOutlines } from '../../tabletop/ZoneOutlines.js';
 import { spaceAt, TRACK_SPACES } from '../../tabletop/state/hero.js';
+import { GEM_COLOR_PRESETS, GEM_QUALITIES } from '../../tabletop/gemModel.js';
 
 // Debug folders for the M8 table components. They only call the public API (tabletop.life / hero / relics)
 // and edit config.tabletop.*; nothing here draws gems, tokens or the track yet (steps 8.2+).
@@ -67,6 +69,76 @@ export const lifeSection = {
   },
 };
 
+// Gem look (8.2) plus the ashtray, drop/remove timing and gem physics (8.3 redesign). Damage/heal are in "Life Gems".
+export const gemAppearanceSection = {
+  id: 'gemAppearance',
+  build({ gui, config, gems, ashtray, lifeGems, onChange, refresh, applyAll }) {
+    const folder = gui.addFolder('Gems & Ashtray');
+    const g = config.gems;
+    const apply = (what) => () => { gems[what](); onChange(); };
+
+    const tray = folder.addFolder('Ashtray');
+    const a = g.ashtray; // shape edits are picked up by LifeGems on the next frame (rebuild + gems dropped again)
+    for (const [key, min, max, step, label] of [
+      ['diameter', 0.6, 2.5, 0.05, 'Diameter'], ['height', 0.08, 0.5, 0.01, 'Height'], ['rimWidth', 0.02, 0.3, 0.01, 'Rim width'],
+      ['floorThickness', 0.01, 0.15, 0.005, 'Floor thickness'], ['wallSlope', 0, 1, 0.05, 'Wall slope'], ['segments', 12, 96, 1, 'Segments'],
+    ]) tray.add(a, key, min, max, step).name(label).onFinishChange(onChange);
+    tray.addColor(a, 'color').onChange(() => { ashtray.applyMaterial(); onChange(); });
+    tray.add(a, 'roughness', 0, 1, 0.01).onChange(() => { ashtray.applyMaterial(); onChange(); });
+    tray.close();
+
+    const motion = folder.addFolder('Drop & remove');
+    motion.add(g.drop, 'height', 0.1, 2, 0.05).name('Drop height').onChange(onChange);
+    motion.add(g.drop, 'spread', 0, 1, 0.05).name('Drop spread').onChange(onChange);
+    motion.add(g.drop, 'stagger', 0, 0.5, 0.01).name('Drop stagger (s)').onChange(onChange);
+    motion.add(g.remove, 'lift', 0, 1.5, 0.05).name('Lift height').onChange(onChange);
+    motion.add(g.remove, 'duration', 0.1, 2, 0.05).name('Lift + fade (s)').onChange(onChange);
+    motion.add(g.remove, 'stagger', 0, 0.5, 0.01).name('Remove stagger (s)').onChange(onChange);
+    motion.close();
+
+    const phys = folder.addFolder('Gem physics');
+    for (const [key, min, max, step] of [['mass', 0.005, 0.5, 0.005], ['friction', 0, 1.5, 0.05], ['restitution', 0, 1, 0.05], ['linearDamping', 0, 3, 0.05], ['angularDamping', 0, 3, 0.05]]) {
+      phys.add(g.physics, key, min, max, step).onFinishChange(() => { lifeGems.rebuildColliders(); onChange(); });
+    }
+    phys.close();
+    folder.add(g.counter, 'show').name('Show "life / max" text').onChange(onChange);
+
+    folder.add(g.material, 'quality', GEM_QUALITIES).name('Quality (high = transmission)').onChange(apply('applyMaterial'));
+    folder.add(g.material, 'colorPreset', [...Object.keys(GEM_COLOR_PRESETS), 'custom']).name('Colour preset').onChange((name) => {
+      if (gems.setColorPreset(name)) { refresh(); onChange(); }
+    });
+
+    const shape = folder.addFolder('Shape');
+    shape.add(g.geometry, 'diameter', 0.08, 0.4, 0.005).onChange(apply('applyGeometry'));
+    shape.add(g.geometry, 'height', 0.03, 0.2, 0.005).onChange(apply('applyGeometry'));
+    shape.add(g.geometry, 'curvature', 0.4, 2.5, 0.05).name('Dome curvature').onChange(apply('applyGeometry'));
+    shape.add(g.geometry, 'edgeRoundness', 0, 1, 0.05).name('Edge roundness').onChange(apply('applyGeometry'));
+    shape.add(g.geometry, 'segments', 8, 64, 1).onChange(apply('applyGeometry'));
+    shape.add(g.variation, 'amount', 0, 1, 0.01).name('Variation').onChange(() => { gems.applyConfig(); onChange(); });
+    shape.add(g.variation, 'seed', 0, 9999, 1).onChange(() => { gems.applyConfig(); onChange(); });
+    shape.close();
+
+    const glass = folder.addFolder('Glass');
+    const m = g.material;
+    const custom = () => { m.colorPreset = 'custom'; gems.applyMaterial(); refresh(); onChange(); };
+    glass.addColor(m, 'color').onChange(custom);
+    glass.addColor(m, 'attenuationColor').name('Depth colour').onChange(custom);
+    glass.add(m, 'attenuationDistance', 0.02, 1, 0.01).name('Depth distance').onChange(apply('applyMaterial'));
+    glass.add(m, 'transmission', 0, 1, 0.01).onChange(apply('applyMaterial'));
+    glass.add(m, 'thickness', 0, 0.3, 0.005).onChange(apply('applyMaterial'));
+    glass.add(m, 'ior', 1, 2.3, 0.01).name('IOR').onChange(apply('applyMaterial'));
+    glass.add(m, 'roughness', 0, 1, 0.01).onChange(apply('applyMaterial'));
+    glass.add(m, 'clearcoat', 0, 1, 0.01).onChange(apply('applyMaterial'));
+    glass.add(m, 'clearcoatRoughness', 0, 1, 0.01).onChange(apply('applyMaterial'));
+    glass.add(m, 'glow', 0, 1.5, 0.01).name('Inner glow').onChange(apply('applyMaterial'));
+    glass.add(m, 'envIntensity', 0, 3, 0.05).name('Reflection strength').onChange(apply('applyMaterial'));
+    glass.close();
+
+    folder.add({ run: () => { resetCategoryValues(config, 'gems'); applyAll(); } }, 'run').name('Reset gems & ashtray settings');
+    return folder;
+  },
+};
+
 export const heroSection = {
   id: 'heroTrack',
   build({ gui, tabletop: t, onUpdate }) {
@@ -110,4 +182,4 @@ export const relicsSection = {
   },
 };
 
-export const tabletopSections = [layoutSection, lifeSection, heroSection, relicsSection];
+export const tabletopSections = [layoutSection, lifeSection, gemAppearanceSection, heroSection, relicsSection];
