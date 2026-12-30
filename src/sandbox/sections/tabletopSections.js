@@ -2,7 +2,8 @@ import { createRuntimeConfig } from '../../config/index.js';
 import { resetCategoryValues } from '../../config/resets.js';
 import { ZONE_NAMES, ZONE_COLORS } from '../../tabletop/zones.js';
 import { ZoneOutlines } from '../../tabletop/ZoneOutlines.js';
-import { spaceAt, TRACK_SPACES } from '../../tabletop/state/hero.js';
+import { spaceAt, TRACK_SPACES, REST_INDICES } from '../../tabletop/state/hero.js';
+import { HERO_DEFINITIONS, resolveHero } from '../../tabletop/heroDefinitions.js';
 import { GEM_COLOR_PRESETS, GEM_QUALITIES } from '../../tabletop/gemModel.js';
 import { RELIC_DEFINITIONS, METAL_PRESETS } from '../../tabletop/relicDefinitions.js';
 
@@ -162,8 +163,9 @@ export const gemAppearanceSection = {
 
 export const heroSection = {
   id: 'heroTrack',
-  build({ gui, tabletop: t, onUpdate }) {
+  build({ gui, config, tabletop: t, onUpdate, onChange, roomTrack, heroMiniature }) {
     const folder = gui.addFolder('Hero & Track');
+    const tr = config.tabletop.track;
     const status = { hero: '' };
     folder.add(status, 'hero').name('Hero position').listen().disable();
     onUpdate(() => { const h = t.hero.get(); status.hero = `${h.heroId}: ${h.position} (${SPACE_LABEL(spaceAt(h.position))})`; });
@@ -173,6 +175,73 @@ export const heroSection = {
     folder.add(target, 'index', 0, TRACK_SPACES, 1).name('Target space');
     folder.add({ run: () => t.hero.moveTo(target.index) }, 'run').name('Move to target');
     folder.add({ run: () => t.hero.reset() }, 'run').name('Reset hero position');
+
+    // Hero miniature (8.5b).
+    const hc = config.tabletop.hero;
+    const pick = { hero: heroMiniature.heroId };
+    onUpdate(() => { pick.hero = resolveHero(t.hero.get().heroId).id; });
+    folder.add(pick, 'hero', Object.fromEntries(HERO_DEFINITIONS.map((h) => [h.name, h.id]))).name('Switch hero').listen()
+      .onChange((id) => t.hero.setHero(id));
+    folder.add({ run: () => t.hero.setHero(heroMiniature.nextHeroId()) }, 'run').name('Next hero');
+    const mini = folder.addFolder('Miniature look');
+    mini.add(hc, 'materialMode', ['wood', 'metal']).name('Material').onChange(onChange);
+    mini.add(hc, 'metalPreset', ['pewter', 'bronze']).name('Metal').onChange(onChange);
+    mini.add(hc, 'height', 0.15, 0.6, 0.01).name('Height').onChange(onChange);
+    mini.add(hc, 'imperfection', -1, 1, 0.01).name('Imperfection (-1 = global)').onChange(onChange);
+    mini.add({ run: () => { hc.seedOffset += 1; onChange(); } }, 'run').name('Regenerate seed');
+    mini.addColor(hc.wood, 'color').name('Wood colour').onChange(onChange);
+    mini.add(hc.wood, 'recess', 0, 1, 0.01).name('Wood: dark recesses').onChange(onChange);
+    mini.add(hc.wood, 'polish', 0, 1, 0.01).name('Wood: polished tops').onChange(onChange);
+    mini.add(hc.wood, 'roughness', 0.2, 1, 0.01).name('Wood: roughness').onChange(onChange);
+    mini.add(hc.metal, 'recess', 0, 1, 0.01).name('Metal: dark recesses').onChange(onChange);
+    mini.add(hc.metal, 'wear', 0, 1, 0.01).name('Metal: worn edges').onChange(onChange);
+    mini.add(hc.metal, 'roughness', 0.1, 1, 0.01).name('Metal: roughness').onChange(onChange);
+    mini.add(hc, 'inspectScale', 1, 5, 0.1).name('Inspect enlargement').onChange(onChange);
+    const motion = folder.addFolder('Miniature movement');
+    const m = hc.motion;
+    motion.add(m, 'style', { Hop: 'hop', Slide: 'slide', 'Picked up by hand': 'hand' }).name('Style').onChange(onChange);
+    motion.add(m, 'stepDuration', 0.1, 1.5, 0.01).name('Step time (s)').onChange(onChange);
+    motion.add(m, 'hopHeight', 0, 0.5, 0.01).name('Hop height').onChange(onChange);
+    motion.add(m, 'tilt', 0, 30, 1).name('Lean (deg)').onChange(onChange);
+    motion.add(m, 'turnDuration', 0, 0.5, 0.01).name('Turn time (s)').onChange(onChange);
+    motion.add(m, 'settleDepth', 0, 0.05, 0.001).name('Landing squash').onChange(onChange);
+    motion.add(m, 'settleDuration', 0.02, 0.5, 0.01).name('Landing time (s)').onChange(onChange);
+    motion.add(m, 'moveDelay', 0, 0.6, 0.01).name('Delay between hops (s)').onChange(onChange);
+    motion.add(m, 'handDuration', 0.2, 2, 0.05).name('By hand: time (s)').onChange(onChange);
+    motion.add(m, 'handHeight', 0.1, 1.5, 0.01).name('By hand: lift').onChange(onChange);
+    motion.add(m, 'swapLift', 0, 1.5, 0.01).name('Hero switch: lift').onChange(onChange);
+    motion.add(m, 'swapDuration', 0.1, 2, 0.05).name('Hero switch: time (s)').onChange(onChange);
+    const pulse = motion.addFolder('Rest-area light pulse');
+    pulse.addColor(hc.restPulse, 'color').name('Colour').onChange(onChange);
+    pulse.add(hc.restPulse, 'intensity', 0, 0.5, 0.005).name('Intensity').onChange(onChange);
+    pulse.add(hc.restPulse, 'duration', 0.2, 3, 0.05).name('Time (s)').onChange(onChange);
+    pulse.add({ run: () => heroMiniature.pulse(REST_INDICES[0]) }, 'run').name('Preview on rest 1');
+    mini.close(); motion.close(); pulse.close();
+
+    // Room track (8.5a). Position of the line: Tabletop Layout > roomTrack (horizontal) or the values below (vertical).
+    const track = folder.addFolder('Room track');
+    track.add(tr, 'layout', ['horizontal-top', 'vertical-side']).name('Layout').onChange(onChange);
+    track.add(tr, 'side', ['left', 'right']).name('Side (vertical only)').onChange(onChange);
+    track.add(tr, 'inset', -2, 3, 0.05).name('Inset from edge').onChange(onChange);
+    track.add(tr, 'spacing', 0.2, 0.6, 0.01).name('Spacing').onChange(onChange);
+    track.add(tr, 'verticalX', 2, 9, 0.05).name('Vertical: distance from centre').onChange(onChange);
+    track.add(tr, 'verticalStartZ', -3, 4, 0.05).name('Vertical: start z').onChange(onChange);
+    track.add(tr.transition, 'duration', 0, 2, 0.05).name('Layout slide (s)').onChange(onChange);
+    const plaque = track.addFolder('Plaques');
+    plaque.add(tr.plaque, 'size', 0.12, 0.45, 0.01).name('Size').onChange(onChange);
+    plaque.add(tr.plaque, 'height', 0.015, 0.1, 0.005).name('Thickness').onChange(onChange);
+    plaque.addColor(tr.wood, 'color').name('Wood (rooms)').onChange(onChange);
+    plaque.addColor(tr.wood, 'restColor').name('Wood (rest areas)').onChange(onChange);
+    plaque.add(tr.wood, 'roughness', 0.3, 1, 0.01).name('Roughness').onChange(onChange);
+    plaque.add(tr.wood, 'carveDepth', 0, 3, 0.05).name('Carving depth').onChange(onChange);
+    const visited = track.addFolder('Visited spaces');
+    visited.add(tr.visited, 'mode', ['darker', 'notch', 'none']).name('Mark as').onChange(onChange);
+    visited.add(tr.visited, 'amount', 0, 0.8, 0.01).name('Darkening').onChange(onChange);
+    visited.addColor(tr.visited, 'notchColor').name('Notch colour').onChange(onChange);
+    visited.add({ run: () => roomTrack.markVisited(0, TRACK_SPACES) }, 'run').name('Preview: mark all visited');
+    visited.add({ run: () => roomTrack.clearVisited() }, 'run').name('Clear visited marks');
+    track.add({ note: 'Handmade amount and seed: Tabletop Layout > Handmade look' }, 'note').name('Note').disable();
+    plaque.close(); visited.close(); track.close();
     return folder;
   },
 };

@@ -21,7 +21,7 @@ const EASE_PRESETS = {
 // Every control writes into the runtime config and then calls the
 // matching apply function, so the effect is immediately visible.
 export class DebugPanel {
-  constructor({ config, camera, lighting, table, renderer, engine, controller, onReset, applyAll, onChange = () => {}, audio, tabletop: t, gems, ashtray, lifeGems }) {
+  constructor({ config, camera, lighting, table, renderer, engine, controller, onReset, applyAll, onChange = () => {}, audio, tabletop: t, gems, ashtray, lifeGems, roomTrack, heroMiniature }) {
     this.gui = new GUI({ title: 'Sandbox' });
     // Keep panel interaction away from the tabletop.
     for (const type of ['pointerdown', 'pointerup', 'wheel', 'touchstart']) {
@@ -170,7 +170,7 @@ export class DebugPanel {
 
     // Sections register themselves here, so later milestones can add folders without editing this file.
     this.updaters = [];
-    const ctx = { gems, ashtray, lifeGems, tabletop: t, audio, onUpdate: (fn) => this.updaters.push(fn), gui: this.gui, config, camera, lighting, table, renderer, engine, controller, applyAll, onChange, refresh: () => this.refresh() };
+    const ctx = { gems, ashtray, lifeGems, roomTrack, heroMiniature, tabletop: t, audio, onUpdate: (fn) => this.updaters.push(fn), gui: this.gui, config, camera, lighting, table, renderer, engine, controller, applyAll, onChange, refresh: () => this.refresh() };
     this.sections = new Map();
     this.registerSection = ({ id, build }) => {
       const folder = build(ctx);

@@ -23,6 +23,8 @@ import { LifeGems } from './objects/LifeGems.js';
 import { LifeCounterLabel } from './tabletop/LifeCounterLabel.js';
 import { PhysicsWorld } from './physics/PhysicsWorld.js';
 import { RelicBoard } from './objects/RelicBoard.js';
+import { RoomTrack } from './objects/RoomTrack.js';
+import { HeroMiniature } from './objects/HeroMiniature.js';
 
 // Milestone 1 bootstrap. Later milestones route this through api/Tabletop.js.
 const canvas = document.getElementById('scene');
@@ -132,13 +134,23 @@ controller.interactionHooks.push(() => relicBoard.settle());
 engine.addUpdatable(() => relicBoard.update());
 tabletop.attachRelicBoard(relicBoard);
 tabletop.restoreRelicLooks().then((failed) => { if (failed) console.warn(`${failed} saved relic icon(s) could not be restored; the built-in icon is shown instead.`); });
-const animators = { life: (kind, payload) => lifeGems.animate(kind, payload), relics: (kind, payload) => relicBoard.animate(kind, payload) };
+// Room track (M8.5a) + hero miniature (M8.5b): the hero animator plays the moves and marks visited plaques.
+const roomTrack = new RoomTrack({ scene, animationManager: controller.animationManager, config: config.tabletop.track, zones: config.tabletop.zones, imperfection: config.tabletop.imperfection });
+controller.interactionHooks.push(() => roomTrack.settle());
+engine.addUpdatable(() => roomTrack.update());
+const heroMiniature = new HeroMiniature({
+  scene, animationManager: controller.animationManager, selection: controller.selection, raycast: controller.raycast, roomTrack,
+  heroApi: tabletop.hero, config: config.tabletop.hero, imperfection: config.tabletop.imperfection, envMap: gems.environment,
+});
+controller.interactionHooks.push(() => heroMiniature.settle()); // after the track settled, so it lands on the final plaque
+engine.addUpdatable(() => heroMiniature.update());
+const animators = { life: (kind, payload) => lifeGems.animate(kind, payload), relics: (kind, payload) => relicBoard.animate(kind, payload), hero: (kind, payload) => heroMiniature.animate(kind, payload) };
 tabletop.components.setAnimator((element, kind, payload) => animators[element]?.(kind, payload) ?? Promise.resolve(true));
 lifeLabel.setValue(tabletop.life.get());
 tabletop.on('life:changed', () => lifeLabel.setValue(tabletop.life.get())); // after the animation has played
 engine.addUpdatable(() => lifeLabel.update());
 lifeGems.drop(tabletop.life.get().current); // the starting gems fall in visibly
-panel = new DebugPanel({ tabletop, config, camera: gameCamera, lighting, table, renderer, engine, controller, onReset: restoreDefaults, applyAll: applyAllConfig, onChange: autosave, audio, gems, ashtray, lifeGems });
+panel = new DebugPanel({ tabletop, config, camera: gameCamera, lighting, table, renderer, engine, controller, onReset: restoreDefaults, applyAll: applyAllConfig, onChange: autosave, audio, gems, ashtray, lifeGems, roomTrack, heroMiniature });
 
 const playground = new AssetPlayground({ tabletop, controller, gui: panel.gui });
 engine.addUpdatable(() => panel.update());
@@ -146,4 +158,4 @@ tabletop.initialize();
 
 
 // Handy for console inspection while developing.
-window.__sandbox = { config, engine, scene, renderer, gameCamera, lighting, table, controller, physics, tools, audio, tabletop, playground, gems, ashtray, lifeGems, relicBoard };
+window.__sandbox = { config, engine, scene, renderer, gameCamera, lighting, table, controller, physics, tools, audio, tabletop, playground, gems, ashtray, lifeGems, relicBoard, roomTrack, heroMiniature };

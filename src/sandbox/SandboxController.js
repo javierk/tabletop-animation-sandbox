@@ -89,9 +89,9 @@ export class SandboxController {
     });
     this.controls = new InspectionControls(this.selection, {
       onAddWeapon: () => this.setActiveWeapon(),
-      isWeapon: (card) => card.isRelic || this.weapon.get() === card.id, // true hides the button (relic tokens: Return only)
+      isWeapon: (card) => card.isRelic || card.isHero || this.weapon.get() === card.id, // true hides the button (relic tokens: Return only)
       onSlay: () => this.slayCard(),
-      canSlay: (card) => !card.isRelic && !this.slayed.has(card.id) && !this.slayed.isFull,
+      canSlay: (card) => !card.isRelic && !card.isHero && !this.slayed.has(card.id) && !this.slayed.isFull,
     });
 
     engine.addUpdatable((delta) => this.selection.update(delta));
@@ -258,10 +258,11 @@ export class SandboxController {
 
   // The card an action works on: the given card, or the selected one when none is given.
   // A given card that is mid-animation is refused (null).
-  // Relic tokens are never claimed: card actions (discard, return to deck, weapon, slay) do not apply to them.
+  // Relic tokens and the hero are never claimed: card actions (discard, return to deck, weapon, slay) do not apply to them.
   _claim(card) {
     const sel = this.selection;
-    if (card?.isRelic || (!card && (sel.inspected ?? sel.hovered)?.isRelic)) return null;
+    const notACard = (c) => c?.isRelic || c?.isHero;
+    if (notACard(card) || (!card && notACard(sel.inspected ?? sel.hovered))) return null;
     if (!card || card === (sel.inspected ?? sel.hovered)) return sel.takeSelected();
     if (sel.hovered === card) sel.hovered = null;
     return card.state === CardState.IDLE || card.state === CardState.HOVERED ? card : null;

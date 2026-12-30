@@ -55,6 +55,45 @@ export const tabletopDefaults = {
     },
     inspectScale: 1.8, // tokens are small: extra enlargement on top of the card inspect scale
   },
+  // Room track (8.5a): start marker + 18 plaques in a straight line. See tabletop/trackModel.js.
+  track: {
+    layout: 'horizontal-top', // 'horizontal-top' (start left, along the far edge) | 'vertical-side' (start near the player)
+    side: 'left', // vertical-side only: 'left' | 'right'
+    inset: 0, // moves the line toward the table centre (+) or the edge (-)
+    spacing: 0.3, // centre to centre
+    verticalX: 5.7, // vertical-side: distance of the line from the table centre
+    verticalStartZ: 1.6, // vertical-side: z of the start marker
+    plaque: { size: 0.24, height: 0.035 },
+    wood: { color: '#8a6440', restColor: '#b08040', roughness: 0.85, carveDepth: 0.8 },
+    visited: { mode: 'darker', amount: 0.4, notchColor: '#2a1c10' }, // mode: 'darker' | 'notch' | 'none'
+    transition: { duration: 0.5 }, // slide when the layout or side changes
+  },
+  // Hero miniature (8.5b). Definitions: tabletop/heroDefinitions.js. View: objects/HeroMiniature.js.
+  hero: {
+    height: 0.36, // figure height incl. base (plaque is 0.24 wide); 0.3 was hard to read from the seated camera
+    materialMode: 'wood', // 'wood' (carved, default) | 'metal' (cast)
+    metalPreset: 'pewter', // 'pewter' | 'bronze'
+    wood: { color: '#d4a872', roughness: 0.72, recess: 0.45, polish: 0.25 }, // recess = darker low / hidden parts; polish = lighter high points
+    metal: { roughness: 0.4, recess: 0.6, wear: 0.5 }, // wear = bright upward-facing edges
+    imperfection: -1, // -1 = use the global "Handmade look" amount
+    seedOffset: 0, // "Regenerate seed" adds 1
+    inspectScale: 2.6, // small figure: extra enlargement on top of the card inspect scale
+    motion: {
+      style: 'hop', // 'hop' | 'slide' | 'hand' (picked up by hand: higher arc, slower)
+      stepDuration: 0.34,
+      hopHeight: 0.12,
+      tilt: 10, // degrees, lean into the move
+      turnDuration: 0.12, // turn to face the direction of travel
+      settleDepth: 0.012, // small squash on landing
+      settleDuration: 0.12,
+      moveDelay: 0.06, // pause between hops of a multi-space move
+      handDuration: 0.8,
+      handHeight: 0.55,
+      swapLift: 0.45, // hero switch: lift, swap, place
+      swapDuration: 0.6,
+    },
+    restPulse: { color: '#ffb060', intensity: 0.08, height: 0.2, distance: 0.9, duration: 1.0 }, // warm point light above a rest plaque (intensity in candela: small because it is very close)
+  },
   // "Handmade" look shared by tokens, track plaques and the hero: 0 = clean, 1 = very rough.
   imperfection: {
     amount: 0.5,
