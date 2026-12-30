@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { gemProfile, gemVariation } from '../tabletop/gemModel.js';
+import { gemHullPoints, gemRadius, gemVariation } from '../tabletop/gemModel.js';
 import { insideAshtray } from '../tabletop/ashtrayModel.js';
 
 const speed = (v) => Math.hypot(v.x, v.y, v.z);
@@ -111,20 +111,8 @@ export class LifeGems {
 
   // ---- internals ----
 
-  // Convex hull points of the gem at scale 1 (a coarser lathe than the mesh: plenty for collisions).
-  _buildHull() {
-    const g = this.config.geometry;
-    const profile = gemProfile({ ...g, segments: 10 });
-    const steps = 12, pts = [];
-    for (const [r, y] of profile) {
-      for (let i = 0; i < steps; i++) {
-        const a = (i / steps) * Math.PI * 2;
-        pts.push(r * Math.cos(a), y, r * Math.sin(a));
-        if (r === 0) break; // points on the axis only once
-      }
-    }
-    return new Float32Array(pts);
-  }
+  // Convex hull points of the gem at scale 1 (cabochon: a coarser lathe than the mesh; cube: the exact facets).
+  _buildHull() { return new Float32Array(gemHullPoints(this.config.geometry)); }
 
   _colliderDesc(scale) {
     const { RAPIER } = this.physics;
@@ -132,7 +120,7 @@ export class LifeGems {
     const pts = this._hull.map((v) => v * scale);
     const g = this.config.geometry;
     const desc = RAPIER.ColliderDesc.convexHull(pts)
-      ?? RAPIER.ColliderDesc.cylinder((g.height * scale) / 2, (g.diameter * scale) / 2); // fallback if the hull fails
+      ?? RAPIER.ColliderDesc.ball(gemRadius(g) * scale * 0.7); // fallback if the hull fails
     return desc.setMass(p.mass).setFriction(p.friction).setRestitution(p.restitution);
   }
 
@@ -142,7 +130,7 @@ export class LifeGems {
     const dims = this.ashtray.dims;
     const id = this._serial++;
     const scale = gemVariation(id, this.config.variation).scale;
-    const gemR = (this.config.geometry.diameter * scale) / 2;
+    const gemR = gemRadius(this.config.geometry) * scale;
     const a = Math.random() * Math.PI * 2;
     const r = Math.sqrt(Math.random()) * this.config.drop.spread * Math.max(dims.rimInnerR - gemR, 0);
     const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.random() * 6.3, Math.random() * 6.3, Math.random() * 6.3));

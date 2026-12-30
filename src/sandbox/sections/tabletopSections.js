@@ -77,7 +77,27 @@ export const gemAppearanceSection = {
     const g = config.gems;
     const apply = (what) => () => { gems[what](); onChange(); };
 
-    const tray = folder.addFolder('Ashtray');
+    folder.add(g.ashtray, 'style', ['wood', 'metal']).name('Ashtray style').onChange(() => { refresh(); onChange(); });
+    folder.add(g.geometry, 'shape', ['cabochon', 'cube']).name('Gem shape').onChange(() => { gems.applyGeometry(); onChange(); });
+
+    const metal = folder.addFolder('Metal ashtray');
+    const mc = g.ashtray.metal;
+    for (const [key, min, max, step, label] of [
+      ['diameter', 0.6, 2.5, 0.05, 'Diameter'], ['height', 0.1, 0.8, 0.01, 'Height'], ['wallThickness', 0.008, 0.06, 0.002, 'Wall thickness'],
+      ['floorThickness', 0.01, 0.1, 0.005, 'Floor thickness'], ['baseStep', 0, 0.12, 0.005, 'Base ring step'],
+      ['notches', 0, 6, 1, 'Rim notches'], ['notchWidth', 0.04, 0.4, 0.01, 'Notch width'], ['notchDepth', 0, 0.2, 0.005, 'Notch depth'], ['segments', 24, 192, 1, 'Segments'],
+    ]) metal.add(mc, key, min, max, step).name(label).onFinishChange(onChange);
+    metal.addColor(mc, 'color').onChange(() => { ashtray.applyMaterial(); onChange(); });
+    metal.add(mc, 'roughness', 0, 1, 0.01).onChange(() => { ashtray.applyMaterial(); onChange(); });
+    metal.close();
+
+    const cube = folder.addFolder('Square-cut gem');
+    cube.add(g.geometry.cube, 'size', 0.08, 0.35, 0.005).onChange(apply('applyGeometry'));
+    cube.add(g.geometry.cube, 'cornerCut', 0, 0.8, 0.01).name('Edge / corner cut').onChange(apply('applyGeometry'));
+    cube.add(g.geometry.cube, 'crown', 0, 0.8, 0.01).name('Top crown slope').onChange(apply('applyGeometry'));
+    cube.close();
+
+    const tray = folder.addFolder('Wooden ashtray');
     const a = g.ashtray; // shape edits are picked up by LifeGems on the next frame (rebuild + gems dropped again)
     for (const [key, min, max, step, label] of [
       ['diameter', 0.6, 2.5, 0.05, 'Diameter'], ['height', 0.08, 0.5, 0.01, 'Height'], ['rimWidth', 0.02, 0.3, 0.01, 'Rim width'],
@@ -108,7 +128,7 @@ export const gemAppearanceSection = {
       if (gems.setColorPreset(name)) { refresh(); onChange(); }
     });
 
-    const shape = folder.addFolder('Shape');
+    const shape = folder.addFolder('Cabochon gem');
     shape.add(g.geometry, 'diameter', 0.08, 0.4, 0.005).onChange(apply('applyGeometry'));
     shape.add(g.geometry, 'height', 0.03, 0.2, 0.005).onChange(apply('applyGeometry'));
     shape.add(g.geometry, 'curvature', 0.4, 2.5, 0.05).name('Dome curvature').onChange(apply('applyGeometry'));

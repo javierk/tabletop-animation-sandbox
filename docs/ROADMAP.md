@@ -31,3 +31,9 @@ Not built from the original M5 wishlist: physics debug view, per-collision dice 
 - 6.8 Composite card mode (CanvasTexture: background, illustration, frame, symbol, dynamic value/name, overlays).
 - 6.9 Material maps (normal, roughness, metalness, emissive, alpha, foil, animated sprites).
 - Per-die skins, per-card fit and face roughness, physics debug view, per-collision dice sounds.
+
+### Future: custom art for the life gems and the ashtray (M8, recorded 2026-12-30, not planned yet)
+Today the gems and the ashtray can only be changed through panel settings (colour, roughness, glass, shape, size, notches). Two ways to open them to custom art:
+1. **Images on the existing shapes** (small-medium): a "Components" tab in the Asset Playground with a gem image slot (wrapped on the facets of the square-cut gem or across the cabochon dome, blended with the glass colour) and an ashtray texture slot (replaces the wood grain or plain steel). Reuses AssetStore, the appearance save and skins, so the art survives a reload.
+2. **Custom 3D models** (bigger): import a `.glb` for the gem and/or the ashtray; colliders built from the model (convex hull for gems, trimesh for the ashtray).
+Related ideas: carve the "current / max" number into the ashtray or the table instead of the plain text label; an optional burnt cigarette resting in one of the ashtray's rim notches, purely decorative (no gameplay, no physics needed beyond not blocking the gems), switchable in the panel.

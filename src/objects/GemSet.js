@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import { gemProfile, gemMaterialSpec, GEM_COLOR_PRESETS } from '../tabletop/gemModel.js';
+import { ConvexGeometry } from 'three/examples/jsm/geometries/ConvexGeometry.js';
+import { gemProfile, gemMaterialSpec, GEM_COLOR_PRESETS, cubeGemPoints } from '../tabletop/gemModel.js';
 
 // All life gems: ONE shared geometry, ONE shared material, ONE InstancedMesh (a single draw call for any
 // number of gems). Where each gem is comes from outside (LifeGems copies the physics poses in with setPoses()).
@@ -37,6 +38,8 @@ export class GemSet {
 
   _buildGeometry() {
     const g = this.config.geometry;
+    // Square cut: hull of the bevelled-cube points, flat facets (ConvexGeometry gives one normal per face).
+    if (g.shape === 'cube') return new ConvexGeometry(cubeGemPoints(g.cube).map(([x, y, z]) => new THREE.Vector3(x, y, z)));
     const points = gemProfile(g).map(([r, y]) => new THREE.Vector2(r, y));
     return new THREE.LatheGeometry(points, Math.max(6, Math.round(g.segments)));
   }

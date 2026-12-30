@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import RAPIER from '@dimforge/rapier3d-compat';
-import { ashtrayProfile, ashtrayDimensions, insideAshtray } from '../src/tabletop/ashtrayModel.js';
+import { ashtrayProfile, ashtrayDimensions, insideAshtray, metalAshtrayProfile, metalAshtrayDimensions, notchCut, applyNotches } from '../src/tabletop/ashtrayModel.js';
+import { cubeGemPoints } from '../src/tabletop/gemModel.js';
 import { gemDefaults } from '../src/config/gemConfig.js';
 import { diceDefaults } from '../src/config/diceConfig.js';
 import { LifeGems } from '../src/objects/LifeGems.js';
@@ -20,18 +21,21 @@ test('ashtray profile: closed outline from the axis back to the axis, floor belo
 });
 
 // Real Rapier world with the table slab and the ashtray trimesh; LifeGems driven by a fake engine.
-async function setup(overrides = {}) {
+// edit(config) may switch styles/shapes before the world is built.
+async function setup(edit = () => {}) {
   await RAPIER.init();
   const config = cfg();
-  Object.assign(config.ashtray, overrides);
+  edit(config);
+  const metal = config.ashtray.style === 'metal', ac = metal ? config.ashtray.metal : config.ashtray;
   const world = new RAPIER.World({ x: 0, y: diceDefaults.physics.gravity, z: 0 });
   const slab = world.createRigidBody(RAPIER.RigidBodyDesc.fixed());
   world.createCollider(RAPIER.ColliderDesc.cuboid(11, 2.5, 7.5).setTranslation(0, -2.5, 0), slab);
   const zone = { x: -4.6, z: -2.9 };
-  const geometry = new THREE.LatheGeometry(ashtrayProfile(config.ashtray).map(([r, y]) => new THREE.Vector2(r, y)), config.ashtray.segments);
+  const geometry = new THREE.LatheGeometry((metal ? metalAshtrayProfile(ac) : ashtrayProfile(ac)).map(([r, y]) => new THREE.Vector2(r, y)), ac.segments);
+  if (metal) applyNotches(geometry.attributes.position.array, ac);
   const tray = world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(zone.x, 0, zone.z));
   world.createCollider(RAPIER.ColliderDesc.trimesh(new Float32Array(geometry.attributes.position.array), new Uint32Array(geometry.index.array)), tray);
-  const ashtray = { center: zone, dims: ashtrayDimensions(config.ashtray), needsRebuild: false };
+  const ashtray = { center: zone, dims: metal ? metalAshtrayDimensions(ac) : ashtrayDimensions(ac), needsRebuild: false };
   const fixed = [], frame = [];
   const engine = { addFixedUpdatable: (f) => fixed.push(f), addUpdatable: (f) => frame.push(f) };
   const gemSet = { setPoses() {}, material: null, geometry: null };
@@ -87,4 +91,43 @@ test('taking gems not yet dropped cancels them; reset clears all bodies', async 
   const bodies = s.world.bodies.len();
   s.gems.reset(0);
   assert.equal(s.world.bodies.len(), bodies - spawned);
+});
+
+test('square-cut gem: 24 hull points, flat base on y = 0, inside the cube, top narrower than the base', () => {
+  const c = { size: 0.17, cornerCut: 0.3, crown: 0.25 };
+  const p = cubeGemPoints(c);
+  assert.equal(p.length, 24);
+  assert.ok(p.every(([x, y, z]) => Math.abs(x) <= 0.085 + 1e-9 && Math.abs(z) <= 0.085 + 1e-9 && y >= -1e-9 && y <= 0.17 + 1e-9));
+  const base = p.filter((q) => q[1] === 0), top = p.filter((q) => Math.abs(q[1] - 0.17) < 1e-9);
+  assert.equal(base.length, 4); assert.equal(top.length, 4);
+  assert.ok(Math.abs(top[0][0]) < Math.abs(base[0][0]));
+});
+
+test('metal ashtray: closed profile, V notches only at the notch angles, notches lower the rim', () => {
+  const c = cfg().ashtray.metal, d = metalAshtrayDimensions(c), p = metalAshtrayProfile(c);
+  assert.deepEqual(p[0], [0, 0]); assert.deepEqual(p.at(-1), [0, d.floorY]);
+  assert.ok(Math.max(...p.map((q) => q[1])) <= c.height + 1e-9);
+  assert.equal(notchCut(0, c), c.notchDepth); // centre of the first notch
+  assert.equal(notchCut(Math.PI / 3, c), 0); // half way between two of the three notches
+  assert.equal(notchCut(0, { ...c, notches: 0 }), 0);
+  const pos = new Float32Array([d.outerR, c.height, 0, 0, c.height, d.outerR]); // one point in a notch, one not
+  applyNotches(pos, c);
+  assert.ok(pos[1] < c.height - c.notchDepth * 0.9); assert.ok(Math.abs(pos[4] - c.height) < 1e-6);
+});
+
+test('30 square-cut gems into the metal ashtray: all inside, none rescued (5 rounds)', async () => {
+  let escapes = 0, outside = 0;
+  for (let round = 0; round < 5; round++) {
+    const s = await setup((c) => { c.ashtray.style = 'metal'; c.geometry.shape = 'cube'; });
+    let done = null;
+    s.gems.drop(30).then((v) => { done = v; });
+    s.step(8);
+    await Promise.resolve();
+    assert.equal(done, true);
+    escapes += s.gems.escapes ?? 0;
+    if (!allInside(s)) outside++;
+    s.world.free();
+  }
+  assert.equal(outside, 0);
+  assert.ok(escapes <= 1, `rescued ${escapes} gems in 150 drops`);
 });

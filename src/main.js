@@ -119,7 +119,7 @@ applyAppearanceSave(loadAppearanceSave(), tabletop)
   .catch((err) => console.warn('Saved appearance could not be restored:', err))
   .finally(() => autosaveAppearance.resume());
 // Life gems (M8): loose physics gems in a wooden ashtray at the lifeTray zone, plus a "current / max" label.
-const ashtray = new Ashtray({ scene, physics, config: config.gems.ashtray, zone: config.tabletop.zones.lifeTray });
+const ashtray = new Ashtray({ scene, physics, config: config.gems.ashtray, zone: config.tabletop.zones.lifeTray, envMap: gems.environment });
 const lifeGems = new LifeGems({ scene, engine, physics, animationManager: controller.animationManager, gemSet: gems, ashtray, config: config.gems });
 const lifeLabel = new LifeCounterLabel({ camera: gameCamera.camera, canvas, ashtray, config: config.gems.counter });
 tabletop.components.setAnimator((element, kind, payload) => (element === 'life' ? lifeGems.animate(kind, payload) : Promise.resolve(true)));

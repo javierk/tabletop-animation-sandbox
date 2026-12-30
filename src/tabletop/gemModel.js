@@ -59,3 +59,46 @@ export function gemVariation(index, { amount = 0.5, seed = 1 } = {}) {
     tiltZ: (rng() * 2 - 1) * 0.07 * a,
   };
 }
+
+// Square-cut gem as convex-hull points [[x, y, z], ...], base on y = 0. Every point lies on a cube face with the
+// other two coordinates pulled in by the cut, so the hull is a cube with bevelled edges and corners; the top face
+// is pulled in further by `crown`, which tilts the band around it (step-cut look).
+export function cubeGemPoints({ size, cornerCut = 0.3, crown = 0.25 }) {
+  const h = size / 2;
+  const inner = h * (1 - Math.min(Math.max(cornerCut, 0), 0.9));
+  const top = inner * (1 - Math.min(Math.max(crown, 0), 0.8));
+  const pts = [];
+  for (const axis of [0, 1, 2]) {
+    for (const side of [-1, 1]) {
+      const spread = axis === 1 && side === 1 ? top : inner;
+      for (const a of [-1, 1]) for (const b of [-1, 1]) {
+        const p = [0, 0, 0];
+        p[axis] = side * h;
+        const [u, v] = [0, 1, 2].filter((k) => k !== axis);
+        p[u] = a * spread;
+        p[v] = b * spread;
+        // Side faces stop short of the top so the crown band has room to slope.
+        if (axis !== 1 && p[1] > 0) p[1] = Math.min(p[1], h - (inner - top));
+        pts.push(p);
+      }
+    }
+  }
+  return pts.map(([x, y, z]) => [x, y + h, z]);
+}
+
+// Hull points for the configured shape at scale 1, flat [x, y, z, ...] (cabochon: a coarse lathe of its profile).
+export function gemHullPoints(geometry) {
+  if (geometry.shape === 'cube') return cubeGemPoints(geometry.cube).flat();
+  const steps = 12, pts = [];
+  for (const [r, y] of gemProfile({ ...geometry, segments: 10 })) {
+    for (let i = 0; i < steps; i++) {
+      const a = (i / steps) * Math.PI * 2;
+      pts.push(r * Math.cos(a), y, r * Math.sin(a));
+      if (r === 0) break; // points on the axis only once
+    }
+  }
+  return pts;
+}
+
+// Rough footprint radius of one gem (for keeping drop points away from the wall).
+export const gemRadius = (geometry) => (geometry.shape === 'cube' ? geometry.cube.size * 0.7 : geometry.diameter / 2);

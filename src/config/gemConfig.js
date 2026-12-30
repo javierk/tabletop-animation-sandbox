@@ -1,6 +1,13 @@
-// Life gems (M8 step 8.2): glass cabochons. Units: world units (1 unit = 10 cm).
+// Life gems (M8): glass gems in an ashtray. Units: world units (1 unit = 10 cm).
 export const gemDefaults = {
   geometry: {
+    shape: 'cabochon', // 'cabochon' (round dome) or 'cube' (square cut, faceted)
+    // Square cut: a cube whose edges and corners are cut off, with a sloped band around the top face.
+    cube: {
+      size: 0.17, // edge length (about the cabochon's footprint)
+      cornerCut: 0.3, // how much of each edge is cut away (0 = sharp cube, 0.6 = very rounded)
+      crown: 0.25, // extra slope around the top face only (step-cut look)
+    },
     diameter: 0.19,
     height: 0.09,
     curvature: 1, // dome shape: 1 = round, below 1 = pointier, above 1 = flatter top
@@ -11,8 +18,23 @@ export const gemDefaults = {
     amount: 0.5, // 0 = identical gems, 1 = size +-5% (orientation comes from the physics)
     seed: 1,
   },
-  // Wooden ashtray that holds the gems. Sits at the centre of the lifeTray zone.
+  // Ashtray that holds the gems. Sits at the centre of the lifeTray zone.
+  // style picks the model; the wood values are the top-level ones (kept there so older saves still load).
   ashtray: {
+    style: 'wood', // 'wood' or 'metal'
+    metal: {
+      diameter: 1.25,
+      height: 0.36, // taller walls than the wooden one
+      wallThickness: 0.02,
+      floorThickness: 0.03,
+      baseStep: 0.04, // the narrower ring at the bottom (stacking ring)
+      notches: 3, // V cuts in the rim (cigarette rests); 0 = none
+      notchWidth: 0.16,
+      notchDepth: 0.07,
+      segments: 96, // high, so the notches come out sharp
+      color: '#c9ccd1',
+      roughness: 0.32,
+    },
     diameter: 1.35,
     height: 0.24,
     rimWidth: 0.1, // flat top of the rim
